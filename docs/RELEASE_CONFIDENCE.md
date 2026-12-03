@@ -4,7 +4,7 @@ The site uses layered checks because no single test can protect content, navigat
 
 ## Before deployment
 
-Every pull request runs the deterministic static audits, 89 Worker tests, the 554-case Ask Mantosh evaluation, and 22 browser checks: eleven visitor journeys in desktop Chromium and a mobile Chromium viewport.
+Every pull request runs the deterministic static audits, the Worker test suite, the Ask Mantosh evaluation, and Playwright browser checks. The current Worker-test floor is 93, recorded in [`.test-count`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/.test-count) and enforced by [`scripts/audit-test-floor.mjs`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/scripts/audit-test-floor.mjs). In the hosted PR #126 merge-check run on 2026-10-27, the raw logs recorded 93/93 Worker tests passed, 554/554 Ask Mantosh evaluation cases and 9,734/9,734 assertions passed, and 62/62 browser checks passed across the configured desktop Chromium and mobile Chromium projects. The 62 is the aggregate from that dated run; no fixed per-project or visitor-journey count is implied. See the [raw floor job log](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/40558194878/job/122379812354), [raw audit job log](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/40558194877/job/122379813314), and [`playwright.config.mjs`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/playwright.config.mjs).
 
 The browser checks cover:
 
@@ -38,3 +38,4 @@ The smoke check retries briefly to accommodate GitHub Pages propagation. A faile
 - The Buttondown subscription is validated up to the browser hand-off; CI does not create real subscribers.
 - The production smoke test checks availability and deterministic integration, not live AI retrieval quality or quota-bearing generation.
 - Human visual judgment, real-device review, and production Core Web Vitals remain separate from these automated gates.
+- A separate human-review [rubric proposal](ASK_MANTOSH_HUMAN_REVIEW.md) and [versioned synthetic question set](ASK_MANTOSH_HUMAN_QUESTIONS.md) propose re-evaluation after material model/provider, retrieval/public-source-set, answer-policy/prompt, or answer rendering/navigation changes. Both remain proposals; any capture needs separate authorization, and this adds no release gate or changes the existing checks.
