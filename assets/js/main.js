@@ -163,7 +163,9 @@ class ChatApi {
     const type = frame.match(/^event:\s*(.+)$/m)?.[1] || "message";
     const raw = frame.match(/^data:\s*(.+)$/m)?.[1];
     if (!raw) return;
-    try { onEvent(type, JSON.parse(raw)); } catch { /* Ignore malformed upstream frames. */ }
+    let data;
+    try { data = JSON.parse(raw); } catch { return; /* Ignore malformed upstream frames. */ }
+    onEvent(type, data);
   }
 }
 
