@@ -111,7 +111,14 @@ class MarkdownService {
       const language = [...code.classList].find((name) => name.startsWith("language-"))?.replace("language-", "") || "text";
       const toolbar = document.createElement("div");
       toolbar.className = "ask-mantosh-code-toolbar";
-      toolbar.innerHTML = `<span>${language}</span><button type="button" data-copy-code aria-label="Copy ${language} code">Copy code</button>`;
+      const languageLabel = document.createElement("span");
+      languageLabel.textContent = language;
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.setAttribute("data-copy-code", "");
+      copyButton.setAttribute("aria-label", `Copy ${language} code`);
+      copyButton.textContent = "Copy code";
+      toolbar.append(languageLabel, copyButton);
       pre.prepend(toolbar);
     });
   }
@@ -263,7 +270,30 @@ class ConversationView {
     const visible = compact ? this.followUps.slice(0, 1) : this.followUps;
     this.suggestions.hidden = !this.followUps.length;
     this.suggestions.classList.toggle("is-compact", compact && visible.length > 0);
-    this.suggestions.innerHTML = `<div>${visible.map((question) => `<button class=\"ask-mantosh-chip${compact ? " ask-mantosh-next" : ""}\" type=\"button\" data-suggestion=\"${this.escape(question)}\">${compact ? '<span class=\"ask-mantosh-next-label\">Next question</span>' : ""}<span>${this.escape(question)}</span>${compact ? '<span aria-hidden=\"true\">→</span>' : ""}</button>`).join("")}</div>`;
+    const group = document.createElement("div");
+    visible.forEach((question) => {
+      const button = document.createElement("button");
+      button.className = `ask-mantosh-chip${compact ? " ask-mantosh-next" : ""}`;
+      button.type = "button";
+      button.dataset.suggestion = question;
+      if (compact) {
+        const label = document.createElement("span");
+        label.className = "ask-mantosh-next-label";
+        label.textContent = "Next question";
+        button.append(label);
+      }
+      const text = document.createElement("span");
+      text.textContent = question;
+      button.append(text);
+      if (compact) {
+        const arrow = document.createElement("span");
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "→";
+        button.append(arrow);
+      }
+      group.append(button);
+    });
+    this.suggestions.replaceChildren(group);
     this.onAsk = onAsk;
   }
   handleAction(event) {
@@ -399,7 +429,10 @@ class AskMantoshApp {
       "",
       ...visibleMessages.flatMap((message) => {
         const failedAttempts = (message.attemptErrors || []).map((error) => `[Previous attempt failed: ${error}]`);
-        const content = message.text.trim() || `[Error: ${message.error}]`;
+        const content = [
+          message.text.trim(),
+          message.error ? `[Error: ${message.error}]` : ""
+        ].filter(Boolean).join("\n");
         return [message.role === "user" ? "You" : "Ask Mantosh", ...failedAttempts, content, ""];
       })
     ].join("\n").trimEnd() + "\n";
