@@ -151,15 +151,21 @@ class ChatApi {
     }
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";
+    let receivedDone = false;
+    const handleEvent = (type, data) => {
+      if (type === "done") receivedDone = true;
+      onEvent(type, data);
+    };
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += value;
       const frames = buffer.split("\n\n");
       buffer = frames.pop();
-      frames.forEach((frame) => this.parseFrame(frame, onEvent));
+      frames.forEach((frame) => this.parseFrame(frame, handleEvent));
     }
-    if (buffer.trim()) this.parseFrame(buffer, onEvent);
+    if (buffer.trim()) this.parseFrame(buffer, handleEvent);
+    if (!receivedDone) throw new Error("The response stream was interrupted.");
   }
 
   parseFrame(frame, onEvent) {
@@ -335,7 +341,7 @@ class AskMantoshApp {
       });
       this.id = this.messages.reduce((highest, message) => Math.max(highest, Number(message.id) || 0), 0);
       const latestAssistant = [...this.messages].reverse().find((message) => message.role === "assistant");
-      if (latestAssistant?.followUps?.length) {
+      if (latestAssistant?.followUps?.length && !latestAssistant.error) {
         latestAssistant.followUps = this.unaskedFollowUps(this.usableFollowUps(latestAssistant.followUps));
         if (!latestAssistant.followUps.length) latestAssistant.followUps = this.unaskedFollowUps(this.contextualFollowUps(latestAssistant));
         this.view.setSuggestions(latestAssistant.followUps, (question) => this.ask(question), true);
@@ -489,6 +495,7 @@ class AskMantoshApp {
     assistant.attemptErrors ||= [];
     if (assistant.error) assistant.attemptErrors.push(assistant.error);
     assistant.error = "";
+    assistant.action = null;
     assistant.text = "";
     assistant.sources = [];
     assistant.recommendations = [];
@@ -538,6 +545,7 @@ class AskMantoshApp {
         if (type === "error") throw new Error(data.message || "The response stream was interrupted.");
       });
       cancelPendingRender();
+      if (generation !== this.generation) return;
       this.finish(assistant);
     } catch (error) {
       cancelPendingRender();
