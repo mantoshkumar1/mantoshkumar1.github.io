@@ -331,6 +331,10 @@ class AskMantoshApp {
   }
   newConversationId() { return `web_${crypto.randomUUID().replaceAll("-", "_")}`; }
   loadSession() {
+    const previousMessages = this.messages;
+    const previousId = this.id;
+    const previousConversationId = this.conversationId;
+    const previousNodes = new Map(this.view.nodes);
     try {
       const snapshot = JSON.parse(window.sessionStorage.getItem(this.storageKey) || "null");
       if (!snapshot || !Array.isArray(snapshot.messages)) return false;
@@ -351,7 +355,13 @@ class AskMantoshApp {
         this.view.setSuggestions(latestAssistant.followUps, (question) => this.ask(question), true);
       }
       return this.messages.length > 0;
-    } catch { return false; }
+    } catch {
+      this.messages = previousMessages;
+      this.id = previousId;
+      this.conversationId = previousConversationId;
+      this.view.nodes = previousNodes;
+      return false;
+    }
   }
   saveSession() {
     try {
