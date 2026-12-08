@@ -183,12 +183,12 @@ class ConversationView {
   }
 
   isNearBottom() { return this.messages.scrollHeight - this.messages.scrollTop - this.messages.clientHeight < 96; }
-  scrollToLatest(force = false) { if (force || this.isNearBottom()) this.messages.scrollTo({ top: this.messages.scrollHeight, behavior: "smooth" }); this.updateJump(); }
+  scrollToLatest(force = false) { if (force || this.isNearBottom()) this.messages.scrollTo({ top: this.messages.scrollHeight, behavior: "auto" }); this.updateJump(); }
   scrollToMessageStart(node) {
     const messagesRect = this.messages.getBoundingClientRect();
     const messageRect = node.getBoundingClientRect();
     const top = this.messages.scrollTop + messageRect.top - messagesRect.top - 4;
-    this.messages.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    this.messages.scrollTo({ top: Math.max(0, top), behavior: "auto" });
     this.updateJump();
   }
   updateJump() { this.jump.hidden = this.isNearBottom(); }
@@ -486,6 +486,9 @@ class AskMantoshApp {
     assistant.sources = [];
     assistant.recommendations = [];
     assistant.followUps = [];
+    if (document.activeElement?.getAttribute("data-retry-id") === String(assistant.id)) {
+      this.elements.input.focus({ preventScroll: true });
+    }
     this.ask(assistant.question, { retryAssistant: assistant });
   }
   showTemporaryStatus(message) {
@@ -512,7 +515,7 @@ class AskMantoshApp {
     const generation = this.generation;
     const assistant = retryAssistant || (this.add("user", question), this.add("assistant", "", { question, sources: [], attemptErrors: [] }));
     if (retryAssistant) this.view.updateAssistant(assistant, { streaming: true });
-    this.elements.input.value = ""; this.resize(); this.view.setSuggestions([], () => this.ask()); this.view.setStreaming(true); this.view.setStatus("Searching published engineering knowledge…");
+    if (!retryAssistant) this.elements.input.value = ""; this.resize(); this.view.setSuggestions([], () => this.ask()); this.view.setStreaming(true); this.view.setStatus("Searching published engineering knowledge…");
     const controller = new AbortController(); this.controller = controller; let frameId = 0;
     this.updateExportAvailability();
     const render = () => { frameId = 0; this.view.updateAssistant(assistant, { streaming: true }); };
