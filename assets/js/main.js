@@ -241,7 +241,7 @@ class ConversationView {
   renderMeta(node, message) {
     node.querySelector(".ask-mantosh-answer")?.parentElement.querySelector(".ask-mantosh-response-meta")?.remove();
     const meta = document.createElement("div"); meta.className = "ask-mantosh-response-meta";
-    if (message.error) meta.innerHTML = `<div class=\"ask-mantosh-error\"><p>${this.escape(message.error)}</p><button type=\"button\" data-retry-id=\"${this.escape(String(message.id))}\">${message.reuseQuestion ? "Use this question" : "Try again"}</button></div>`;
+    if (message.error) meta.innerHTML = `<div class=\"ask-mantosh-error\"><p>${this.escape(message.error)}</p><button type=\"button\" data-retry-id=\"${this.escape(String(message.id)).replaceAll('"', "&quot;")}\">${message.reuseQuestion ? "Use this question" : "Try again"}</button></div>`;
     if (message.action?.type === "navigate" && message.action.url) {
       meta.insertAdjacentHTML("beforeend", `<a class=\"button secondary\" href=\"${this.safeUrl(message.action.url)}\" target=\"_blank\" rel=\"noopener noreferrer\">Open ${this.escape(message.action.label || "page")} <span aria-hidden=\"true\">↗</span></a>`);
     }
