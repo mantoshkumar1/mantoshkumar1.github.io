@@ -3835,3 +3835,9 @@ html[data-theme="contrast"] .ask-mantosh-send:focus-visible { background: #fff; 
     grid-template-columns: 1fr;
   }
 }
+
+#ask-mantosh-panel .evidence-link {
+  color: var(--text);
+  background-color: var(--bg);
+  transition: none;
+}
