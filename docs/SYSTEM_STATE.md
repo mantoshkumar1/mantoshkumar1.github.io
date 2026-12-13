@@ -78,6 +78,8 @@ Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first
 
 ## Security and privacy controls
 
+The repository's [Privacy and data use page](../privacy/) describes the published implementation's analytics, newsletter handoff, Ask Mantosh processing, and browser storage. Its retention description follows source code and configuration defaults; it is not an independent observation of deployed retention or third-party account settings. The page does not promise provider-wide deletion, anonymity, or AI-training restrictions, and the site form does not verify Buttondown confirmation, delivery, or unsubscribe completion.
+
 - Exact-origin CORS; no browser bearer secret and no cookie authentication.
 - Mandatory Cloudflare rate-limiter binding for every request plus strict D1 minute/day counters only for retrieval/AI-bound requests; the Worker fails closed when the mandatory limiter is unavailable.
 - The widget stays uncluttered during normal use and shows a concise retry message only when an AI quota is reached.
