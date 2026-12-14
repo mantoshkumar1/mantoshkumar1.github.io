@@ -13,6 +13,7 @@ const STATIC_DESTINATIONS = [
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|browse|see)\s+)?(?:(?:all|the|his|mantosh(?:'s|’s))\s+)?projects(?:\s+(?:page|list|index))?[?.!]*$/i, label: "Projects", url: "/projects/", type: "projects" },
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|browse|read|see)\s+)?(?:(?:all|the|his|mantosh(?:'s|’s))\s+)?(?:insights|articles|engineering (?:writing|notes))(?:\s+(?:page|list|index))?[?.!]*$/i, label: "Insights", url: "/insights/", type: "insights" },
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|join)\s+)?(?:(?:the|his|mantosh(?:'s|’s))\s+)?newsletter(?:\s+page)?[?.!]*$|^(?:subscribe|how (?:can|do) i subscribe|where (?:can|do) i subscribe|subscribe me|i want to subscribe)(?:\s+to)?(?:\s+(?:the|his|mantosh(?:'s|’s)))?(?:\s+newsletter)?[?.!]*$/i, label: "Newsletter", url: "/newsletter/", type: "newsletter" },
+  { pattern: /^(?:(?:show(?: me)?|open|go to|view|read)\s+)?(?:(?:the|site|website)\s+)?privacy(?:\s+(?:page|policy|notice))?[?.!]*$/i, label: "Privacy", url: "/privacy/", type: "privacy" },
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|read)\s+)?(?:(?:the|site|website)\s+)?accessibility(?:\s+(?:page|statement|information))?[?.!]*$|^(?:is (?:the|this) (?:site|website) accessible|what accessibility (?:features|support) (?:does|do) (?:the|this) (?:site|website) (?:have|offer))[?.!]*$/i, label: "Accessibility", url: "/accessibility/", type: "accessibility" }
 ];
 
