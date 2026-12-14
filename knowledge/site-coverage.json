@@ -7,6 +7,7 @@
     { "route": "/resume/", "type": "resume", "purpose": "Résumé summary and PDF access" },
     { "route": "/contact/", "type": "contact", "purpose": "Public contact options" },
     { "route": "/newsletter/", "type": "newsletter", "purpose": "Email subscription flow" },
+    { "route": "/privacy/", "type": "privacy", "purpose": "Privacy and data-use information" },
     { "route": "/accessibility/", "type": "accessibility", "purpose": "Accessibility support and feedback" }
   ],
   "nonEvidence": [
