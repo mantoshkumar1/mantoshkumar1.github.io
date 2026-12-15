@@ -64,7 +64,31 @@ class MarkdownService {
   renderBasic(markdown, target) {
     target.replaceChildren();
     let list = null;
-    for (const rawLine of markdown.split("\n")) {
+    const lines = markdown.split("\n");
+    for (let index = 0; index < lines.length; index += 1) {
+      const rawLine = lines[index];
+      const openingFence = /^ {0,3}(`{3,})[^`]*$/.exec(rawLine);
+      if (openingFence) {
+        let closingIndex = -1;
+        for (let candidateIndex = index + 1; candidateIndex < lines.length; candidateIndex += 1) {
+          const closingFence = /^ {0,3}(`+)[ \t]*\r?$/.exec(lines[candidateIndex]);
+          if (closingFence && closingFence[1].length >= openingFence[1].length) {
+            closingIndex = candidateIndex;
+            break;
+          }
+        }
+        if (closingIndex >= 0) {
+          list = null;
+          const pre = document.createElement("pre");
+          const code = document.createElement("code");
+          const codeLines = lines.slice(index + 1, closingIndex);
+          code.textContent = codeLines.length ? `${codeLines.join("\n")}\n` : "";
+          pre.append(code);
+          target.append(pre);
+          index = closingIndex;
+          continue;
+        }
+      }
       const line = rawLine.trim();
       if (!line) { list = null; continue; }
       const heading = /^(#{1,4})\s+(.+)$/.exec(line);
@@ -106,10 +130,11 @@ class MarkdownService {
     return this.loader;
   }
 
-  async render(markdown, target) {
+  async render(markdown, target, isCurrent = () => true) {
     this.renderBasic(markdown, target);
     let tools;
     try { tools = await this.load(); } catch { return; }
+    if (!isCurrent()) return;
     const { marked, sanitize, highlight } = tools;
     target.innerHTML = sanitize(marked.parse(markdown, { gfm: true, breaks: true }));
     target.querySelectorAll("a").forEach((link) => { link.target = "_blank"; link.rel = "noopener noreferrer"; });
@@ -229,9 +254,18 @@ class ConversationView {
   updateAssistant(message, { streaming = false, focus = true } = {}) {
     const node = this.nodes.get(message.id); if (!node) return;
     const answer = node.querySelector(".ask-mantosh-answer");
+    for (const button of node.querySelectorAll("[data-copy-answer], [data-copy-markdown]")) {
+      button.disabled = !message.text;
+    }
     let rendered;
     if (streaming) { node.querySelector(".ask-mantosh-response-meta")?.remove(); answer.textContent = message.text; }
-    else rendered = this.markdown.render(message.text, answer).catch(() => { answer.textContent = message.text; });
+    else {
+      const renderedText = message.text;
+      const isCurrentRender = () => message.text === renderedText && !node.classList.contains("is-streaming");
+      rendered = this.markdown.render(renderedText, answer, isCurrentRender).catch(() => {
+        if (isCurrentRender()) answer.textContent = renderedText;
+      });
+    }
     node.classList.toggle("is-streaming", streaming);
     if (streaming) {
       if (!node.querySelector(".ask-mantosh-cursor")) answer.insertAdjacentHTML("beforeend", "<span class=\"ask-mantosh-cursor\" aria-hidden=\"true\"></span>");
@@ -254,8 +288,28 @@ class ConversationView {
       const related = this.relatedReading(message);
       if (related.length) meta.insertAdjacentHTML("beforeend", `<section class=\"ask-mantosh-related\"><h4>Related reading</h4><div class=\"ask-mantosh-reading-list\">${related.map((item) => `<a href=\"${this.safeUrl(item.url)}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"ask-mantosh-reading-link\"><span>${this.escape(item.category || "Read")}</span><strong>${this.escape(item.title)}</strong><span aria-hidden=\"true\">→</span></a>`).join("")}</div></section>`);
       if (message.sources?.length) {
-        const sourceList = message.sources.map((source) => `<a class=\"ask-mantosh-source\" href=\"${this.safeUrl(source.url)}\" target=\"_blank\" rel=\"noopener noreferrer\" data-summary=\"${this.escape(source.summary || "Published engineering knowledge")}\"><span aria-hidden=\"true\">✓</span><span>${this.escape(source.label)}</span></a>`).join("");
-        meta.insertAdjacentHTML("beforeend", `<footer class=\"ask-mantosh-sources\"><h4>Grounded in</h4><div>${sourceList}</div></footer>`);
+        const footer = document.createElement("footer");
+        footer.className = "ask-mantosh-sources";
+        const heading = document.createElement("h4");
+        heading.textContent = "Grounded in";
+        const sourceList = document.createElement("div");
+        message.sources.forEach((source) => {
+          const link = document.createElement("a");
+          link.className = "ask-mantosh-source";
+          link.href = this.safeUrl(source.url);
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.setAttribute("data-summary", source.summary || "Published engineering knowledge");
+          const icon = document.createElement("span");
+          icon.setAttribute("aria-hidden", "true");
+          icon.textContent = "✓";
+          const label = document.createElement("span");
+          label.textContent = source.label || "";
+          link.append(icon, label);
+          sourceList.append(link);
+        });
+        footer.append(heading, sourceList);
+        meta.append(footer);
       }
     }
     if (meta.childElementCount) node.append(meta);
@@ -367,6 +421,10 @@ class AskMantoshApp {
   }
   newConversationId() { return `web_${crypto.randomUUID().replaceAll("-", "_")}`; }
   loadSession() {
+    const previousMessages = this.messages;
+    const previousId = this.id;
+    const previousConversationId = this.conversationId;
+    const previousNodes = new Map(this.view.nodes);
     try {
       const snapshot = JSON.parse(window.sessionStorage.getItem(this.storageKey) || "null");
       if (!snapshot || !Array.isArray(snapshot.messages)) return false;
@@ -387,7 +445,13 @@ class AskMantoshApp {
         this.view.setSuggestions(latestAssistant.followUps, (question) => this.ask(question), true);
       }
       return this.messages.length > 0;
-    } catch { return false; }
+    } catch {
+      this.messages = previousMessages;
+      this.id = previousId;
+      this.conversationId = previousConversationId;
+      this.view.nodes = previousNodes;
+      return false;
+    }
   }
   saveSession() {
     try {
@@ -503,7 +567,7 @@ class AskMantoshApp {
     const panel = this.elements.panel;
     const selector = "button, [href], input, select, textarea, [tabindex]";
     const focusable = [...panel.querySelectorAll(selector)].filter((element) => {
-      if (element.matches(":disabled") || element.getAttribute("aria-disabled") === "true") return false;
+      if (element.matches(":disabled") || (element.getAttribute("aria-disabled") === "true" && element !== this.elements.exportButton)) return false;
       if (element.closest("[hidden], [inert]")) return false;
       const style = window.getComputedStyle(element);
       if (style.display === "none" || style.visibility === "hidden") return false;
