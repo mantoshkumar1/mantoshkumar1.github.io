@@ -74,7 +74,7 @@ The committed production configuration uses:
 - 450 AI-bearing requests per UTC day through D1;
 - six retained conversation turns and a 24-hour session TTL.
 
-Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first-turn answers for 15, 5, and 10 minutes respectively. The optional `CACHE_VERSION` KV binding is not configured in the committed production file, so knowledge-index invalidation currently relies on TTL expiry and the fallback version. Answer-policy changes explicitly advance `ANSWER_POLICY_VERSION`—currently `visitor-intent-v47-resume-evidence` in source—and first-turn answer keys include the effective presentation mode, preventing optional API modes from sharing cached responses. This is an explicit known limitation, not an undocumented guarantee.
+Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first-turn answers for 15, 5, and 10 minutes respectively. The optional `CACHE_VERSION` KV binding is not configured in the committed production file, so knowledge-index invalidation currently relies on TTL expiry and the fallback version. Answer-policy changes explicitly advance `ANSWER_POLICY_VERSION`—currently `visitor-intent-v51-outside-nokia-evidence` in the repository. For eligible non-streaming first-turn requests, the source fingerprints the answer-policy version, knowledge version, validated audience (default `general`), and normalized question as the response-cache key. This is an explicit known limitation, not an undocumented guarantee.
 
 ## Security and privacy controls
 
