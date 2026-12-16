@@ -362,3 +362,155 @@ test("Ask Mantosh errors remain readable in every appearance mode", async ({ pag
   expect(transcript).toContain("[Previous attempt failed: The AI service returned an invalid response.]");
   expect(transcript.match(/What are the hobbies of Mantosh\?/g)).toHaveLength(1);
 });
+
+const unrelatedRedirectAnswer = "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem.";
+const unrelatedRedirect = {
+  answer: unrelatedRedirectAnswer, sources: [], recommendations: [], followUpQuestions: [], suggestedQuestions: [], confidence: "low", success: true
+};
+const explicitPhotoFollowUp = "Why was PhotoSahi built without a backend?";
+const groundedPhotoReply = {
+  answer: "PhotoSahi runs in the browser.", sources: [{ title: "PhotoSahi", label: "PhotoSahi", url: "/projects/photosahi.html" }],
+  recommendations: [], followUpQuestions: [explicitPhotoFollowUp], confidence: "high", success: true
+};
+const restoredConversationKey = "ask-mantosh-conversation-v1";
+
+async function fulfillAskFixture(route, payload, streamed = false, done = true) {
+  if (streamed) {
+    await route.fulfill({ contentType: "text/event-stream", body: `event: metadata\ndata: ${JSON.stringify(payload)}\n\nevent: response.output_text.delta\ndata: ${JSON.stringify({ delta: payload.answer })}\n\n${done ? "event: done\ndata: {}\n\n" : ""}` });
+  } else {
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify(payload) });
+  }
+}
+
+async function openAskFixture(page) {
+  await page.getByRole("button", { name: "Ask Mantosh", exact: true }).click();
+}
+
+async function submitAskFixture(page, question) {
+  await page.locator("#ask-mantosh-input").fill(question);
+  await page.getByRole("button", { name: "Send message" }).click();
+}
+
+async function latestStoredAssistant(page) {
+  return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key))?.messages.filter((message) => message.role === "assistant").at(-1), restoredConversationKey);
+}
+
+for (const [name, question, payload, streamed] of [
+  ["marked deterministic JSON", "What is the weather on Mars?", { ...unrelatedRedirect, suppressFollowUps: true }, false],
+  ["marked lexical SSE", "Explain quantum entanglement using simple physics examples", { ...unrelatedRedirect, suppressFollowUps: true, relevanceGate: { decision: "clearly_unrelated" } }, true],
+  ["legacy lexical SSE", "Explain quantum entanglement using simple physics examples", { ...unrelatedRedirect, relevanceGate: { decision: "clearly_unrelated" } }, true]
+]) {
+  test(`Ask Mantosh suppresses generated questions for ${name} and restored history`, async ({ page }) => {
+    let calls = 0;
+    await page.route("https://ask-mantosh.mantoshk234.workers.dev/**", async (route) => {
+      calls += 1;
+      await fulfillAskFixture(route, payload, streamed);
+    });
+    await page.goto("/");
+    await openAskFixture(page);
+    await submitAskFixture(page, question);
+    const assistant = page.locator(".ask-mantosh-message.assistant");
+    const suggestions = page.locator("#ask-mantosh-suggestions");
+    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
+    await expect(page.locator("#ask-mantosh-messages")).toHaveAttribute("aria-busy", "false");
+    await expect(assistant).toHaveCount(1);
+    await expect(assistant.locator(".ask-mantosh-sources, .ask-mantosh-related, .ask-mantosh-response-meta")).toHaveCount(0);
+    await expect(suggestions).toBeHidden();
+    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
+    await expect.poll(() => latestStoredAssistant(page)).toMatchObject({ text: unrelatedRedirectAnswer, suppressFollowUps: true, followUps: [] });
+    await page.reload();
+    await openAskFixture(page);
+    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
+    await expect(suggestions).toBeHidden();
+    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
+    // A marked record must not revive suggestions even if old stored choices are present.
+    await page.evaluate(({ key, followUp }) => {
+      const snapshot = JSON.parse(sessionStorage.getItem(key));
+      snapshot.messages.at(-1).followUps = [followUp];
+      sessionStorage.setItem(key, JSON.stringify(snapshot));
+    }, { key: restoredConversationKey, followUp: explicitPhotoFollowUp });
+    await page.reload();
+    await openAskFixture(page);
+    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
+    await expect(assistant.locator(".ask-mantosh-sources, .ask-mantosh-related, .ask-mantosh-response-meta")).toHaveCount(0);
+    await expect(suggestions).toBeHidden();
+    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
+    expect(calls).toBe(1);
+  });
+}
+
+test("Ask Mantosh preserves explicit, contextual, social and navigation follow-up controls", async ({ page }) => {
+  const navigationFollowUp = "Which project best demonstrates Mantosh's fit?";
+  const greetingFollowUp = "What projects has Mantosh published?";
+  const cases = [
+    ["How does PhotoSahi work?", groundedPhotoReply, explicitPhotoFollowUp],
+    ["What is PhotoSahi?", { ...groundedPhotoReply, followUpQuestions: [] }, "What did Mantosh personally own?"],
+    ["Hi", { ...unrelatedRedirect, answer: "Hi!", followUpQuestions: [greetingFollowUp], suppressFollowUps: "true" }, greetingFollowUp],
+    ["How do I subscribe?", { ...unrelatedRedirect, answer: "Opening Newsletter.", followUpQuestions: ["How do I subscribe?", navigationFollowUp], action: { type: "navigate", destinationType: "newsletter", label: "Newsletter", url: "/newsletter/" } }, navigationFollowUp]
+  ];
+  let payload;
+  await page.route("https://ask-mantosh.mantoshk234.workers.dev/**", (route) => fulfillAskFixture(route, payload));
+  await page.goto("/");
+  for (const [question, response, followUp] of cases) {
+    payload = response;
+    await page.evaluate((key) => sessionStorage.removeItem(key), restoredConversationKey);
+    await page.reload();
+    await openAskFixture(page);
+    await submitAskFixture(page, question);
+    const assistant = page.locator(".ask-mantosh-message.assistant");
+    const suggestions = page.locator("#ask-mantosh-suggestions");
+    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(response.answer);
+    await expect(page.locator("#ask-mantosh-messages")).toHaveAttribute("aria-busy", "false");
+    await expect(suggestions).toBeVisible();
+    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(1);
+    await expect(suggestions.locator(".ask-mantosh-chip")).toContainText(followUp);
+    await expect.poll(async () => (await latestStoredAssistant(page))?.followUps[0]).toBe(followUp);
+    if (response.action) {
+      await expect(assistant.getByRole("link", { name: "Open Newsletter" })).toHaveAttribute("href", new URL("/newsletter/", page.url()).href);
+      await expect(assistant.locator(".ask-mantosh-related")).toBeVisible();
+    }
+    // Pre-marker sessions with useful choices remain valid.
+    await page.evaluate((key) => {
+      const snapshot = JSON.parse(sessionStorage.getItem(key));
+      delete snapshot.messages.at(-1).suppressFollowUps;
+      sessionStorage.setItem(key, JSON.stringify(snapshot));
+    }, restoredConversationKey);
+    await page.reload();
+    await openAskFixture(page);
+    await expect(suggestions).toBeVisible();
+    await expect(suggestions.locator(".ask-mantosh-chip")).toContainText(followUp);
+  }
+});
+
+test("Ask Mantosh keeps a marked interrupted reply hidden and clears suppression on retry", async ({ page }) => {
+  let calls = 0;
+  await page.route("https://ask-mantosh.mantoshk234.workers.dev/**", (route) => {
+    calls += 1;
+    return calls === 1
+      ? fulfillAskFixture(route, { ...unrelatedRedirect, suppressFollowUps: true }, true, false)
+      : fulfillAskFixture(route, groundedPhotoReply);
+  });
+  await page.goto("/");
+  await openAskFixture(page);
+  await submitAskFixture(page, "What is PhotoSahi?");
+  const error = page.locator(".ask-mantosh-error");
+  const suggestions = page.locator("#ask-mantosh-suggestions");
+  await expect(error).toContainText("The response stream was interrupted.");
+  await expect(suggestions).toBeHidden();
+  await expect.poll(() => latestStoredAssistant(page)).toMatchObject({ suppressFollowUps: true, followUps: [], error: "The response stream was interrupted." });
+  await page.reload();
+  await openAskFixture(page);
+  await expect(error).toContainText("The response stream was interrupted.");
+  await expect(suggestions).toBeHidden();
+  await error.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".ask-mantosh-message.user")).toHaveCount(1);
+  await expect(page.locator(".ask-mantosh-message.assistant")).toHaveCount(1);
+  await expect(page.locator(".ask-mantosh-answer")).toHaveText(groundedPhotoReply.answer);
+  await expect(error).toHaveCount(0);
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions.locator(".ask-mantosh-chip")).toContainText(explicitPhotoFollowUp);
+  await expect.poll(async () => (await latestStoredAssistant(page))?.followUps).toEqual([explicitPhotoFollowUp]);
+  expect((await latestStoredAssistant(page)).suppressFollowUps).not.toBe(true);
+  await expect(page.getByRole("button", { name: /Export conversation/ })).toHaveAttribute("aria-disabled", "false");
+  expect(calls).toBe(2);
+});
