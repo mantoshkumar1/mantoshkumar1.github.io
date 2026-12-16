@@ -80,7 +80,7 @@ Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first
 
 - Exact-origin CORS; no browser bearer secret and no cookie authentication.
 - Mandatory Cloudflare rate-limiter binding for every request plus strict D1 minute/day counters only for retrieval/AI-bound requests; the Worker fails closed when the mandatory limiter is unavailable.
-- The widget stays uncluttered during normal use and shows a concise retry message only when an AI quota is reached.
+- The widget shows **Try again** for ordinary errors, sending another request with the existing turn when eligible. For HTTP 429 with code `request_rate_limit_reached`, **Use this question** locally fills an empty composer or preserves a nonempty draft and focuses the input without sending a request or adding a turn. A later accepted send is a separate action. This source behavior does not establish quota reset timing or deployed provider state.
 - JSON validation, 16 KiB body cap, normalized bounded questions, timeouts, output-size checks, and generic provider errors.
 - Evidence-only prompting, public-visibility filtering, prompt-injection boundaries, approved citation URLs, and sanitized frontend Markdown.
 - Low-information questions are clarified before retrieval, and semantic-only matches below 0.40 cannot trigger generation without lexical support.
