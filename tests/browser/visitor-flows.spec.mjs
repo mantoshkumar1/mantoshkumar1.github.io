@@ -395,49 +395,55 @@ async function latestStoredAssistant(page) {
   return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key))?.messages.filter((message) => message.role === "assistant").at(-1), restoredConversationKey);
 }
 
-for (const [name, question, payload, streamed] of [
-  ["marked deterministic JSON", "What is the weather on Mars?", { ...unrelatedRedirect, suppressFollowUps: true }, false],
-  ["marked lexical SSE", "Explain quantum entanglement using simple physics examples", { ...unrelatedRedirect, suppressFollowUps: true, relevanceGate: { decision: "clearly_unrelated" } }, true],
-  ["legacy lexical SSE", "Explain quantum entanglement using simple physics examples", { ...unrelatedRedirect, relevanceGate: { decision: "clearly_unrelated" } }, true]
-]) {
-  test(`Ask Mantosh suppresses generated questions for ${name} and restored history`, async ({ page }) => {
-    let calls = 0;
-    await page.route("https://ask-mantosh.mantoshk234.workers.dev/**", async (route) => {
-      calls += 1;
-      await fulfillAskFixture(route, payload, streamed);
-    });
-    await page.goto("/");
-    await openAskFixture(page);
-    await submitAskFixture(page, question);
-    const assistant = page.locator(".ask-mantosh-message.assistant");
-    const suggestions = page.locator("#ask-mantosh-suggestions");
-    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
-    await expect(page.locator("#ask-mantosh-messages")).toHaveAttribute("aria-busy", "false");
-    await expect(assistant).toHaveCount(1);
-    await expect(assistant.locator(".ask-mantosh-sources, .ask-mantosh-related, .ask-mantosh-response-meta")).toHaveCount(0);
-    await expect(suggestions).toBeHidden();
-    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
-    await expect.poll(() => latestStoredAssistant(page)).toMatchObject({ text: unrelatedRedirectAnswer, suppressFollowUps: true, followUps: [] });
-    await page.reload();
-    await openAskFixture(page);
-    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
-    await expect(suggestions).toBeHidden();
-    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
-    // A marked record must not revive suggestions even if old stored choices are present.
-    await page.evaluate(({ key, followUp }) => {
-      const snapshot = JSON.parse(sessionStorage.getItem(key));
-      snapshot.messages.at(-1).followUps = [followUp];
-      sessionStorage.setItem(key, JSON.stringify(snapshot));
-    }, { key: restoredConversationKey, followUp: explicitPhotoFollowUp });
-    await page.reload();
-    await openAskFixture(page);
-    await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
-    await expect(assistant.locator(".ask-mantosh-sources, .ask-mantosh-related, .ask-mantosh-response-meta")).toHaveCount(0);
-    await expect(suggestions).toBeHidden();
-    await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
-    expect(calls).toBe(1);
+async function assertUnrelatedRedirectHistory(page, question, payload, streamed) {
+  let calls = 0;
+  await page.route("https://ask-mantosh.mantoshk234.workers.dev/**", async (route) => {
+    calls += 1;
+    await fulfillAskFixture(route, payload, streamed);
   });
+  await page.goto("/");
+  await openAskFixture(page);
+  await submitAskFixture(page, question);
+  const assistant = page.locator(".ask-mantosh-message.assistant");
+  const suggestions = page.locator("#ask-mantosh-suggestions");
+  await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
+  await expect(page.locator("#ask-mantosh-messages")).toHaveAttribute("aria-busy", "false");
+  await expect(assistant).toHaveCount(1);
+  await expect(assistant.locator(".ask-mantosh-sources, .ask-mantosh-related, .ask-mantosh-response-meta")).toHaveCount(0);
+  await expect(suggestions).toBeHidden();
+  await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
+  await expect.poll(() => latestStoredAssistant(page)).toMatchObject({ text: unrelatedRedirectAnswer, suppressFollowUps: true, followUps: [] });
+  await page.reload();
+  await openAskFixture(page);
+  await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
+  await expect(suggestions).toBeHidden();
+  await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
+  // A marked record must not revive suggestions even if old stored choices are present.
+  await page.evaluate(({ key, followUp }) => {
+    const snapshot = JSON.parse(sessionStorage.getItem(key));
+    snapshot.messages.at(-1).followUps = [followUp];
+    sessionStorage.setItem(key, JSON.stringify(snapshot));
+  }, { key: restoredConversationKey, followUp: explicitPhotoFollowUp });
+  await page.reload();
+  await openAskFixture(page);
+  await expect(assistant.locator(".ask-mantosh-answer")).toHaveText(unrelatedRedirectAnswer);
+  await expect(assistant.locator(".ask-mantosh-sources, .ask-mantosh-related, .ask-mantosh-response-meta")).toHaveCount(0);
+  await expect(suggestions).toBeHidden();
+  await expect(suggestions.locator(".ask-mantosh-chip")).toHaveCount(0);
+  expect(calls).toBe(1);
 }
+
+test("Ask Mantosh suppresses generated questions for marked deterministic JSON and restored history", async ({ page }) => {
+  await assertUnrelatedRedirectHistory(page, "What is the weather on Mars?", { ...unrelatedRedirect, suppressFollowUps: true }, false);
+});
+
+test("Ask Mantosh suppresses generated questions for marked lexical SSE and restored history", async ({ page }) => {
+  await assertUnrelatedRedirectHistory(page, "Explain quantum entanglement using simple physics examples", { ...unrelatedRedirect, suppressFollowUps: true, relevanceGate: { decision: "clearly_unrelated" } }, true);
+});
+
+test("Ask Mantosh suppresses generated questions for legacy lexical SSE and restored history", async ({ page }) => {
+  await assertUnrelatedRedirectHistory(page, "Explain quantum entanglement using simple physics examples", { ...unrelatedRedirect, relevanceGate: { decision: "clearly_unrelated" } }, true);
+});
 
 test("Ask Mantosh preserves explicit, contextual, social and navigation follow-up controls", async ({ page }) => {
   const navigationFollowUp = "Which project best demonstrates Mantosh's fit?";
