@@ -13,7 +13,7 @@ This document is the canonical description of what is deployed. Architecture pro
 | Health | `https://ask-mantosh.mantoshk234.workers.dev/health` | Unauthenticated service health without configuration details |
 | Knowledge indexing | `POST /internal/index` | GitHub OIDC or manual recovery token only; intentionally unavailable to browsers through CORS |
 
-Last verified Worker deployment: `20a691b8-d3fb-4e97-a178-e79978e64028`. The repository answer-policy cache namespace is `visitor-intent-v51-outside-nokia-evidence`; production adopts it on the next Worker deployment.
+Last verified Worker deployment: GitHub's latest recorded release as of 2026-12-15 UTC was the [2026-12-02 automatic release](https://github.com/mantoshkumar1/mantoshkumar1.github.io/pull/198#issuecomment-7358906286) of source `40a4782a020aa89dff3f7b027a26c7cda57ad5a6`. Its [original release receipt](https://github.com/mantoshkumar1/mantoshkumar1.github.io/issues/77#issuecomment-7358571673) records version `44d46b82-f817-4203-b58d-935aa408af53`, successful version correlation, production smoke and final production observation at release time. The released source and repository both declare the answer-policy cache namespace `visitor-intent-v51-outside-nokia-evidence`. This dated release record does not establish the current provider version or traffic allocation.
 
 ## Published inventory
 
@@ -74,13 +74,13 @@ The committed production configuration uses:
 - 450 AI-bearing requests per UTC day through D1;
 - six retained conversation turns and a 24-hour session TTL.
 
-Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first-turn answers for 15, 5, and 10 minutes respectively. The optional `CACHE_VERSION` KV binding is not configured in the committed production file, so knowledge-index invalidation currently relies on TTL expiry and the fallback version. Answer-policy changes explicitly advance `ANSWER_POLICY_VERSION`—currently `visitor-intent-v47-resume-evidence` in source—and first-turn answer keys include the effective presentation mode, preventing optional API modes from sharing cached responses. This is an explicit known limitation, not an undocumented guarantee.
+Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first-turn answers for 15, 5, and 10 minutes respectively. The optional `CACHE_VERSION` KV binding is not configured in the committed production file, so knowledge-index invalidation currently relies on TTL expiry and the fallback version. Answer-policy changes explicitly advance `ANSWER_POLICY_VERSION`—currently `visitor-intent-v51-outside-nokia-evidence` in the repository. For eligible non-streaming first-turn requests, the source fingerprints the answer-policy version, knowledge version, validated audience (default `general`), and normalized question as the response-cache key. This is an explicit known limitation, not an undocumented guarantee.
 
 ## Security and privacy controls
 
 - Exact-origin CORS; no browser bearer secret and no cookie authentication.
 - Mandatory Cloudflare rate-limiter binding for every request plus strict D1 minute/day counters only for retrieval/AI-bound requests; the Worker fails closed when the mandatory limiter is unavailable.
-- The widget stays uncluttered during normal use and shows a concise retry message only when an AI quota is reached.
+- The widget shows **Try again** for ordinary errors, sending another request with the existing turn when eligible. For HTTP 429 with code `request_rate_limit_reached`, **Use this question** locally fills an empty composer or preserves a nonempty draft and focuses the input without sending a request or adding a turn. A later accepted send is a separate action. This source behavior does not establish quota reset timing or deployed provider state.
 - JSON validation, 16 KiB body cap, normalized bounded questions, timeouts, output-size checks, and generic provider errors.
 - Evidence-only prompting, public-visibility filtering, prompt-injection boundaries, approved citation URLs, and sanitized frontend Markdown.
 - Low-information questions are clarified before retrieval, and semantic-only matches below 0.40 cannot trigger generation without lexical support.
@@ -90,6 +90,8 @@ Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first
 ## Deployment and verification
 
 GitHub Pages and technical audits run automatically on pushes to `main`. Worker deployment is a separate Wrangler operation; D1 migrations are additive and must be applied before code that depends on them. The production Worker exposes `/health`, and knowledge synchronization is independent of Worker deployment. The offline evaluator imports the same Worker entry point with controlled bindings, so it does not call the deployed service or consume production quota.
+
+The committed Pages build copies the source privacy page into `dist/privacy/index.html`. The Pages-output regression builds the actual repository artifact, verifies the privacy body, canonical URL, homepage link and sitemap entry, and rejects an output copy with only the privacy directory removed while checking private/source exclusions. These are repository build checks, not an observation that this revision is deployed. Static-page delivery is separate from knowledge synchronization and deploying the Ask Mantosh Worker; its privacy navigation is not verified live by this build check.
 
 The repository currently enforces:
 
