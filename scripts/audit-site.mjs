@@ -341,12 +341,39 @@ if (!/class=["'][^"']*resume-card[^"']*resume-summary[^"']*["']/.test(resumeHtml
 if (!/<section[^>]+class=["'][^"']*capability-section[^"']*["'][^>]+id=["']capabilities["']/i.test(experienceHtml) && !/<section[^>]+id=["']capabilities["'][^>]+class=["'][^"']*capability-section/i.test(experienceHtml)) { console.error("experience: capabilities section needs a stable resume-link anchor"); failures += 1; }
 if (/<strong>Ranked in the top 1% in India’s GATE Computer Science &amp; IT examination<\/strong>/.test(resumeHtml)) { console.error("resume: GATE result should read as evidence without promotional emphasis"); failures += 1; }
 const resumeResourceActions = resumeHtml.match(/<div class=["']resume-resource-actions["'][^>]*role=["']group["'][^>]*aria-label=["']Résumé resources["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || "";
-const resumeSummaryLink = (resumeResourceActions.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || []).some(link =>
-  /class=["'][^"']*\bresume-resource-link\b[^"']*["']/i.test(link) &&
-  /href=["']#resume-experience["']/i.test(link) &&
-  />\s*<span>Read the HTML summary<\/span>/i.test(link));
-const resumeExperienceTargets = resumeHtml.match(/\bid=["']resume-experience["']/gi) || [];
-if ((resumeResourceActions.match(/class=["'][^"']*resume-resource-link[^"']*["']/gi) || []).length !== 4 || !/>\s*<span>Download résumé<\/span>/i.test(resumeResourceActions) || !/>\s*<span>LinkedIn<\/span>/i.test(resumeResourceActions) || !/>\s*<span>GitHub<\/span>/i.test(resumeResourceActions) || !resumeSummaryLink || resumeExperienceTargets.length !== 1 || !/<h2\b[^>]*\bid=["']resume-experience["'][^>]*>Experience<\/h2>/i.test(resumeHtml)) {
+// Read complete native attributes so data-* names and quoted values cannot satisfy the contract.
+function nativeAttributeValues(tag, wanted) {
+  const name = /^<[a-z][\w:-]*/i.exec(tag);
+  if (!name) return [];
+  const attribute = /\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/gy;
+  const values = [];
+  let position = name[0].length;
+  while (position < tag.length) {
+    if (/^\s*\/?>$/.test(tag.slice(position))) return values;
+    attribute.lastIndex = position;
+    const match = attribute.exec(tag);
+    if (!match) return [];
+    if (match[1].toLowerCase() === wanted) values.push(match[2] ?? match[3] ?? match[4] ?? "");
+    position = attribute.lastIndex;
+  }
+  return [];
+}
+const resumeSummaryLink = (resumeResourceActions.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || []).some(link => {
+  const tag = /^<a\b[^>]*>/i.exec(link)?.[0] || "";
+  const classes = nativeAttributeValues(tag, "class");
+  const hrefs = nativeAttributeValues(tag, "href");
+  return classes.length === 1 && classes[0].split(/\s+/).includes("resume-resource-link") &&
+    hrefs.length === 1 && hrefs[0] === "#resume-experience" &&
+    />\s*<span>Read the HTML summary<\/span>/i.test(link);
+});
+const resumeExperienceTargets = (resumeHtml.match(/<[a-z][^>]*>/gi) || [])
+  .flatMap(tag => nativeAttributeValues(tag, "id")).filter(value => value === "resume-experience");
+const resumeExperienceHeading = [...resumeHtml.matchAll(/(<h2\b[^>]*>)Experience<\/h2>/gi)]
+  .some(match => {
+    const ids = nativeAttributeValues(match[1], "id");
+    return ids.length === 1 && ids[0] === "resume-experience";
+  });
+if ((resumeResourceActions.match(/class=["'][^"']*resume-resource-link[^"']*["']/gi) || []).length !== 4 || !/>\s*<span>Download résumé<\/span>/i.test(resumeResourceActions) || !/>\s*<span>LinkedIn<\/span>/i.test(resumeResourceActions) || !/>\s*<span>GitHub<\/span>/i.test(resumeResourceActions) || !resumeSummaryLink || resumeExperienceTargets.length !== 1 || !resumeExperienceHeading) {
   console.error("resume: PDF, HTML summary, LinkedIn, and GitHub must remain prominent resource actions with a unique experience target");
   failures += 1;
 }
