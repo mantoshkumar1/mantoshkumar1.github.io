@@ -140,7 +140,7 @@ if (!/<div class=["']hero-buttons["']>[\s\S]*>Discuss a role[\s\S]*<\/div>\s*<na
 if (!/\.hero-content\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*900px/is.test(stylesheet)) { console.error("stylesheet: homepage hero content must use the available responsive width"); failures += 1; }
 if (!/\.hero-discovery\s*\{[^}]*display:\s*flex;[^}]*margin-bottom:/is.test(stylesheet)) { console.error("stylesheet: homepage discovery links need a compact horizontal treatment"); failures += 1; }
 if (!/#home\s*>\s*\.section\s*\{[^}]*padding-block:\s*clamp\(\.875rem,\s*1\.8vw,\s*1\.5rem\)/is.test(stylesheet) || !/@media\s*\(max-width:\s*640px\)[\s\S]*?#home\s*>\s*\.section\s*\{[^}]*padding-block:\s*\.75rem/is.test(stylesheet)) { console.error("stylesheet: homepage section transitions must remain compact across desktop and mobile"); failures += 1; }
-if (!/@media\s*\(max-width:\s*640px\)[\s\S]*?\.hero-discovery\s*\{[^}]*width:\s*100%;[^}]*flex-wrap:\s*nowrap;[^}]*margin-bottom:\s*1\.25rem/is.test(stylesheet) || !/@media\s*\(max-width:\s*640px\)[\s\S]*?\.hero-discovery\s*>\s*span\s*\{[^}]*display:\s*none/is.test(stylesheet)) { console.error("stylesheet: mobile insight and newsletter links must share one compact row"); failures += 1; }
+if (!/@media\s*\(max-width:\s*640px\)[\s\S]*?\.hero-discovery\s*\{[^}]*width:\s*100%;[^}]*flex-wrap:\s*wrap;[^}]*margin-bottom:\s*1\.25rem/is.test(stylesheet) || !/@media\s*\(max-width:\s*640px\)[\s\S]*?\.hero-discovery\s*>\s*span\s*\{[^}]*display:\s*none/is.test(stylesheet)) { console.error("stylesheet: mobile discovery links must allow wrapping while retaining compact spacing"); failures += 1; }
 if (!/class=["'][^"']*insight-discovery-actions[^"']*["'][^>]*>[\s\S]*href=["']insights\/["'][^>]*>View all insights[\s\S]*href=["']newsletter\/["'][^>]*>Join newsletter/i.test(homeHtml)) { console.error("homepage: closing insight actions need concise, visible labels"); failures += 1; }
 if (!/@media\s*\(max-width:\s*640px\)[\s\S]*?#home \.insight-discovery-actions\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);[^}]*gap:\s*\.65rem/is.test(stylesheet) || !/@media\s*\(max-width:\s*640px\)[\s\S]*?#home \.insight-discovery-actions \.section-link\s*\{[^}]*min-height:\s*44px/is.test(stylesheet)) { console.error("stylesheet: closing insight actions must remain one accessible mobile row"); failures += 1; }
 if (!/@media\s*\(min-width:\s*641px\)\s*and\s*\(max-width:\s*939px\)[\s\S]*?#home #systems \.cards > \.project-card:last-child:nth-child\(odd\),[\s\S]*?#home #insights \.cards > \.insight-card:last-child:nth-child\(odd\)\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/is.test(stylesheet)) { console.error("stylesheet: odd homepage project and insight cards must fill the intermediate two-column row"); failures += 1; }
@@ -265,7 +265,7 @@ if (!/<ol class=["']architecture-flow["'][^>]*aria-label=/i.test(photoSahiHtml))
 if (!/Your photo stays on this device/.test(photoSahiHtml) || !/image never needs to cross a network boundary/.test(photoSahiHtml)) { console.error("projects/photosahi.html: architecture must make the local privacy boundary explicit"); failures += 1; }
 if ((photoSahiHtml.match(/href=["']https:\/\/mantoshkumar1\.github\.io\/photosahi\/["']/gi) || []).length < 1) { console.error("projects/photosahi.html: live product action must remain available"); failures += 1; }
 const experienceHtml = await readFile(join(root, "experience/index.html"), "utf8");
-if (!/Nokia • Staff Software Engineer/.test(experienceHtml)) { console.error("experience: current Nokia role is missing"); failures += 1; }
+if (!/<h4>Nokia Corporation — Staff Software Engineer<\/h4>/.test(experienceHtml)) { console.error("experience: current Nokia role is missing"); failures += 1; }
 if (/Infinera|acquisition/i.test(experienceHtml)) { console.error("experience: obsolete employer-transition story must stay removed"); failures += 1; }
 if (!/Ranked in the top 1% in India’s GATE Computer Science &amp; IT examination/.test(experienceHtml) || !/Technical University of Munich/.test(experienceHtml)) { console.error("experience: concise GATE top-1% result and TUM education must remain visible"); failures += 1; }
 if (!/<p class=["']eyebrow["']>Verified highlights<\/p>\s*<h2 id=["']verified-highlights["']>Education and recognition<\/h2>/i.test(experienceHtml)) { console.error("experience: verified highlights must follow the established eyebrow-and-heading hierarchy"); failures += 1; }
@@ -341,8 +341,13 @@ if (!/class=["'][^"']*resume-card[^"']*resume-summary[^"']*["']/.test(resumeHtml
 if (!/<section[^>]+class=["'][^"']*capability-section[^"']*["'][^>]+id=["']capabilities["']/i.test(experienceHtml) && !/<section[^>]+id=["']capabilities["'][^>]+class=["'][^"']*capability-section/i.test(experienceHtml)) { console.error("experience: capabilities section needs a stable resume-link anchor"); failures += 1; }
 if (/<strong>Ranked in the top 1% in India’s GATE Computer Science &amp; IT examination<\/strong>/.test(resumeHtml)) { console.error("resume: GATE result should read as evidence without promotional emphasis"); failures += 1; }
 const resumeResourceActions = resumeHtml.match(/<div class=["']resume-resource-actions["'][^>]*role=["']group["'][^>]*aria-label=["']Résumé resources["'][^>]*>([\s\S]*?)<\/div>/i)?.[1] || "";
-if ((resumeResourceActions.match(/class=["'][^"']*resume-resource-link[^"']*["']/gi) || []).length !== 3 || !/>\s*<span>Download résumé<\/span>/i.test(resumeResourceActions) || !/>\s*<span>LinkedIn<\/span>/i.test(resumeResourceActions) || !/>\s*<span>GitHub<\/span>/i.test(resumeResourceActions)) {
-  console.error("resume: PDF, LinkedIn, and GitHub must remain prominent resource actions");
+const resumeSummaryLink = (resumeResourceActions.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || []).some(link =>
+  /class=["'][^"']*\bresume-resource-link\b[^"']*["']/i.test(link) &&
+  /href=["']#resume-experience["']/i.test(link) &&
+  />\s*<span>Read the HTML summary<\/span>/i.test(link));
+const resumeExperienceTargets = resumeHtml.match(/\bid=["']resume-experience["']/gi) || [];
+if ((resumeResourceActions.match(/class=["'][^"']*resume-resource-link[^"']*["']/gi) || []).length !== 4 || !/>\s*<span>Download résumé<\/span>/i.test(resumeResourceActions) || !/>\s*<span>LinkedIn<\/span>/i.test(resumeResourceActions) || !/>\s*<span>GitHub<\/span>/i.test(resumeResourceActions) || !resumeSummaryLink || resumeExperienceTargets.length !== 1 || !/<h2\b[^>]*\bid=["']resume-experience["'][^>]*>Experience<\/h2>/i.test(resumeHtml)) {
+  console.error("resume: PDF, HTML summary, LinkedIn, and GitHub must remain prominent resource actions with a unique experience target");
   failures += 1;
 }
 for (const page of ["index.html", "insights/index.html"]) {
