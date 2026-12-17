@@ -358,17 +358,18 @@ function nativeAttributeValues(tag, wanted) {
   }
   return [];
 }
-const resumeSummaryLink = (resumeResourceActions.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || []).some(link => {
-  const tag = /^<a\b[^>]*>/i.exec(link)?.[0] || "";
+const resumeOpeningTag = /<[a-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const resumeSummaryLink = (resumeResourceActions.match(/<a\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/a>/gi) || []).some(link => {
+  const tag = /^<a\b(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(link)?.[0] || "";
   const classes = nativeAttributeValues(tag, "class");
   const hrefs = nativeAttributeValues(tag, "href");
   return classes.length === 1 && classes[0].split(/\s+/).includes("resume-resource-link") &&
     hrefs.length === 1 && hrefs[0] === "#resume-experience" &&
     />\s*<span>Read the HTML summary<\/span>/i.test(link);
 });
-const resumeExperienceTargets = (resumeHtml.match(/<[a-z][^>]*>/gi) || [])
+const resumeExperienceTargets = (resumeHtml.match(resumeOpeningTag) || [])
   .flatMap(tag => nativeAttributeValues(tag, "id")).filter(value => value === "resume-experience");
-const resumeExperienceHeading = [...resumeHtml.matchAll(/(<h2\b[^>]*>)Experience<\/h2>/gi)]
+const resumeExperienceHeading = [...resumeHtml.matchAll(/(<h2\b(?:[^>"']|"[^"]*"|'[^']*')*>)Experience<\/h2>/gi)]
   .some(match => {
     const ids = nativeAttributeValues(match[1], "id");
     return ids.length === 1 && ids[0] === "resume-experience";
