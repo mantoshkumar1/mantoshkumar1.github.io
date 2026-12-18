@@ -437,7 +437,7 @@ class AskMantoshApp {
       if (/^[a-zA-Z0-9_-]{16,128}$/.test(snapshot.conversationId || "")) this.conversationId = snapshot.conversationId;
       this.messages = snapshot.messages.slice(-20)
         .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.text === "string")
-        .map((message) => ({ ...message, sources: Array.isArray(message.sources) ? message.sources : [], recommendations: Array.isArray(message.recommendations) ? message.recommendations : [], followUps: Array.isArray(message.followUps) ? message.followUps : [], attemptErrors: Array.isArray(message.attemptErrors) ? message.attemptErrors : [] }));
+        .map((message) => ({ ...message, sources: Array.isArray(message.sources) ? message.sources : [], recommendations: Array.isArray(message.recommendations) ? message.recommendations : [], suppressFollowUps: message.suppressFollowUps === true, followUps: message.suppressFollowUps === true ? [] : Array.isArray(message.followUps) ? message.followUps : [], attemptErrors: Array.isArray(message.attemptErrors) ? message.attemptErrors : [] }));
       this.messages.forEach((message) => {
         if (message.role === "assistant" && !message.text && !message.error) message.error = "The previous response was interrupted. Try again.";
         this.view.add(message);
@@ -445,7 +445,9 @@ class AskMantoshApp {
       });
       this.id = this.messages.reduce((highest, message) => Math.max(highest, Number(message.id) || 0), 0);
       const latestAssistant = [...this.messages].reverse().find((message) => message.role === "assistant");
-      if (latestAssistant?.followUps?.length && !latestAssistant.error) {
+      if (latestAssistant?.suppressFollowUps === true) {
+        this.view.setSuggestions([], (question) => this.ask(question), true);
+      } else if (latestAssistant?.followUps?.length && !latestAssistant.error) {
         latestAssistant.followUps = this.unaskedFollowUps(this.usableFollowUps(latestAssistant.followUps));
         if (!latestAssistant.followUps.length) latestAssistant.followUps = this.unaskedFollowUps(this.contextualFollowUps(latestAssistant));
         this.view.setSuggestions(latestAssistant.followUps, (question) => this.ask(question), true);
@@ -461,7 +463,7 @@ class AskMantoshApp {
   }
   saveSession() {
     try {
-      const messages = this.messages.slice(-20).map(({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors, reuseQuestion }) => ({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors, reuseQuestion }));
+      const messages = this.messages.slice(-20).map(({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors, reuseQuestion, suppressFollowUps }) => ({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors, reuseQuestion, suppressFollowUps }));
       window.sessionStorage.setItem(this.storageKey, JSON.stringify({ conversationId: this.conversationId, messages }));
     } catch { /* Chat remains usable when storage is unavailable. */ }
   }
@@ -616,6 +618,7 @@ class AskMantoshApp {
     assistant.sources = [];
     assistant.recommendations = [];
     assistant.followUps = [];
+    assistant.suppressFollowUps = false;
     if (document.activeElement?.getAttribute("data-retry-id") === String(assistant.id)) {
       this.elements.input.focus({ preventScroll: true });
     }
@@ -663,6 +666,7 @@ class AskMantoshApp {
           assistant.sources = data.sources || [];
           assistant.recommendations = data.recommendations || [];
           assistant.followUps = data.followUpQuestions || data.suggestedQuestions || [];
+          assistant.suppressFollowUps = data.suppressFollowUps === true || data.relevanceGate?.decision === "clearly_unrelated";
           assistant.action = data.action || null;
           if (/^[a-zA-Z0-9_-]{16,128}$/.test(data.conversationId || "")) this.conversationId = data.conversationId;
         }
@@ -686,8 +690,12 @@ class AskMantoshApp {
     } finally { if (this.controller === controller) { this.controller = null; this.updateExportAvailability(); } }
   }
   finish(message) {
-    message.followUps = this.unaskedFollowUps(this.usableFollowUps(message.followUps));
-    if (!message.followUps.length) message.followUps = this.unaskedFollowUps(this.contextualFollowUps(message));
+    if (message.suppressFollowUps === true) {
+      message.followUps = [];
+    } else {
+      message.followUps = this.unaskedFollowUps(this.usableFollowUps(message.followUps));
+      if (!message.followUps.length) message.followUps = this.unaskedFollowUps(this.contextualFollowUps(message));
+    }
     message.text = this.stripResponseSections(message.text);
     this.view.setStreaming(false);
     this.view.updateAssistant(message);
