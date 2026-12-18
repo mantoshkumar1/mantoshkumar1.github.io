@@ -64,7 +64,31 @@ class MarkdownService {
   renderBasic(markdown, target) {
     target.replaceChildren();
     let list = null;
-    for (const rawLine of markdown.split("\n")) {
+    const lines = markdown.split("\n");
+    for (let index = 0; index < lines.length; index += 1) {
+      const rawLine = lines[index];
+      const openingFence = /^ {0,3}(`{3,})[^`]*$/.exec(rawLine);
+      if (openingFence) {
+        let closingIndex = -1;
+        for (let candidateIndex = index + 1; candidateIndex < lines.length; candidateIndex += 1) {
+          const closingFence = /^ {0,3}(`+)[ \t]*\r?$/.exec(lines[candidateIndex]);
+          if (closingFence && closingFence[1].length >= openingFence[1].length) {
+            closingIndex = candidateIndex;
+            break;
+          }
+        }
+        if (closingIndex >= 0) {
+          list = null;
+          const pre = document.createElement("pre");
+          const code = document.createElement("code");
+          const codeLines = lines.slice(index + 1, closingIndex);
+          code.textContent = codeLines.length ? `${codeLines.join("\n")}\n` : "";
+          pre.append(code);
+          target.append(pre);
+          index = closingIndex;
+          continue;
+        }
+      }
       const line = rawLine.trim();
       if (!line) { list = null; continue; }
       const heading = /^(#{1,4})\s+(.+)$/.exec(line);
@@ -73,10 +97,18 @@ class MarkdownService {
         const node = document.createElement(heading[1].length <= 2 ? "h2" : "h3");
         this.appendInline(node, heading[2]); target.append(node); continue;
       }
-      const bullet = /^(?:[-*•]|\d+[.)])\s+(.+)$/.exec(line);
-      if (bullet) {
-        if (!list) { list = document.createElement("ul"); target.append(list); }
-        const item = document.createElement("li"); this.appendInline(item, bullet[1]); list.append(item); continue;
+      const ordered = /^(\d+)[.)]\s+(.+)$/.exec(line);
+      const bullet = /^[-*•]\s+(.+)$/.exec(line);
+      if (ordered || bullet) {
+        const kind = ordered ? "ol" : "ul";
+        if (!list || list.localName !== kind) {
+          list = document.createElement(kind);
+          if (ordered) list.setAttribute("start", ordered[1]);
+          target.append(list);
+        }
+        const item = document.createElement("li");
+        this.appendInline(item, ordered ? ordered[2] : bullet[1]);
+        list.append(item); continue;
       }
       list = null;
       const paragraph = document.createElement("p"); this.appendInline(paragraph, line); target.append(paragraph);
@@ -98,10 +130,11 @@ class MarkdownService {
     return this.loader;
   }
 
-  async render(markdown, target) {
+  async render(markdown, target, isCurrent = () => true) {
     this.renderBasic(markdown, target);
     let tools;
     try { tools = await this.load(); } catch { return; }
+    if (!isCurrent()) return;
     const { marked, sanitize, highlight } = tools;
     target.innerHTML = sanitize(marked.parse(markdown, { gfm: true, breaks: true }));
     target.querySelectorAll("a").forEach((link) => { link.target = "_blank"; link.rel = "noopener noreferrer"; });
@@ -136,7 +169,10 @@ class ChatApi {
     });
     if (!response.ok || !response.body) {
       const payload = await response.json().catch(() => ({}));
-      throw new Error(payload.error?.message || "I couldn't answer that right now. Please try again.");
+      const error = new Error(payload.error?.message || "I couldn't answer that right now. Please try again.");
+      error.status = response.status;
+      error.code = payload.error?.code;
+      throw error;
     }
     const contentType = response.headers.get("Content-Type") || "";
     if (contentType.includes("application/json")) {
@@ -178,9 +214,12 @@ class ChatApi {
 class ConversationView {
   constructor({ messages, suggestions, jump, status, markdown }) {
     this.messages = messages; this.suggestions = suggestions; this.jump = jump; this.status = status; this.markdown = markdown;
-    this.nodes = new Map(); this.followUps = [];
+    this.nodes = new Map(); this.followUps = []; this.copyFeedback = new WeakMap();
     messages.addEventListener("scroll", () => this.updateJump());
-    jump.addEventListener("click", () => this.scrollToLatest(true));
+    jump.addEventListener("click", (event) => {
+      if (event.detail === 0 && document.activeElement === jump) this.messages.focus({ preventScroll: true });
+      this.scrollToLatest(true);
+    });
     messages.addEventListener("click", (event) => this.handleAction(event));
   }
 
@@ -223,9 +262,18 @@ class ConversationView {
   updateAssistant(message, { streaming = false, focus = true } = {}) {
     const node = this.nodes.get(message.id); if (!node) return;
     const answer = node.querySelector(".ask-mantosh-answer");
+    for (const button of node.querySelectorAll("[data-copy-answer], [data-copy-markdown]")) {
+      button.disabled = !message.text;
+    }
     let rendered;
     if (streaming) { node.querySelector(".ask-mantosh-response-meta")?.remove(); answer.textContent = message.text; }
-    else rendered = this.markdown.render(message.text, answer).catch(() => { answer.textContent = message.text; });
+    else {
+      const renderedText = message.text;
+      const isCurrentRender = () => message.text === renderedText && !node.classList.contains("is-streaming");
+      rendered = this.markdown.render(renderedText, answer, isCurrentRender).catch(() => {
+        if (isCurrentRender()) answer.textContent = renderedText;
+      });
+    }
     node.classList.toggle("is-streaming", streaming);
     if (streaming) {
       if (!node.querySelector(".ask-mantosh-cursor")) answer.insertAdjacentHTML("beforeend", "<span class=\"ask-mantosh-cursor\" aria-hidden=\"true\"></span>");
@@ -240,7 +288,7 @@ class ConversationView {
   renderMeta(node, message) {
     node.querySelector(".ask-mantosh-answer")?.parentElement.querySelector(".ask-mantosh-response-meta")?.remove();
     const meta = document.createElement("div"); meta.className = "ask-mantosh-response-meta";
-    if (message.error) meta.innerHTML = `<div class=\"ask-mantosh-error\"><p>${this.escape(message.error)}</p><button type=\"button\" data-retry-id=\"${this.escape(String(message.id))}\">Try again</button></div>`;
+    if (message.error) meta.innerHTML = `<div class=\"ask-mantosh-error\"><p>${this.escape(message.error)}</p><button type=\"button\" data-retry-id=\"${this.escape(String(message.id)).replaceAll('"', "&quot;")}\">${message.reuseQuestion ? "Use this question" : "Try again"}</button></div>`;
     if (message.action?.type === "navigate" && message.action.url) {
       meta.insertAdjacentHTML("beforeend", `<a class=\"button secondary\" href=\"${this.safeUrl(message.action.url)}\" target=\"_blank\" rel=\"noopener noreferrer\">Open ${this.escape(message.action.label || "page")} <span aria-hidden=\"true\">↗</span></a>`);
     }
@@ -248,8 +296,28 @@ class ConversationView {
       const related = this.relatedReading(message);
       if (related.length) meta.insertAdjacentHTML("beforeend", `<section class=\"ask-mantosh-related\"><h4>Related reading</h4><div class=\"ask-mantosh-reading-list\">${related.map((item) => `<a href=\"${this.safeUrl(item.url)}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"ask-mantosh-reading-link\"><span>${this.escape(item.category || "Read")}</span><strong>${this.escape(item.title)}</strong><span aria-hidden=\"true\">→</span></a>`).join("")}</div></section>`);
       if (message.sources?.length) {
-        const sourceList = message.sources.map((source) => `<a class=\"ask-mantosh-source\" href=\"${this.safeUrl(source.url)}\" target=\"_blank\" rel=\"noopener noreferrer\" data-summary=\"${this.escape(source.summary || "Published engineering knowledge")}\"><span aria-hidden=\"true\">✓</span><span>${this.escape(source.label)}</span></a>`).join("");
-        meta.insertAdjacentHTML("beforeend", `<footer class=\"ask-mantosh-sources\"><h4>Grounded in</h4><div>${sourceList}</div></footer>`);
+        const footer = document.createElement("footer");
+        footer.className = "ask-mantosh-sources";
+        const heading = document.createElement("h4");
+        heading.textContent = "Grounded in";
+        const sourceList = document.createElement("div");
+        message.sources.forEach((source) => {
+          const link = document.createElement("a");
+          link.className = "ask-mantosh-source";
+          link.href = this.safeUrl(source.url);
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.setAttribute("data-summary", source.summary || "Published engineering knowledge");
+          const icon = document.createElement("span");
+          icon.setAttribute("aria-hidden", "true");
+          icon.textContent = "✓";
+          const label = document.createElement("span");
+          label.textContent = source.label || "";
+          link.append(icon, label);
+          sourceList.append(link);
+        });
+        footer.append(heading, sourceList);
+        meta.append(footer);
       }
     }
     if (meta.childElementCount) node.append(meta);
@@ -305,7 +373,42 @@ class ConversationView {
     if (copy) {
       const article = copy.closest(".ask-mantosh-message"); const message = this.getMessage?.(article?.dataset.messageId);
       const content = copy.hasAttribute("data-copy-code") ? copy.closest("pre")?.querySelector("code")?.innerText : message?.text;
-      if (content) navigator.clipboard?.writeText(content).then(() => { const label = copy.textContent; copy.textContent = "Copied"; setTimeout(() => { copy.textContent = label; }, 1200); });
+      if (content) {
+        let state = this.copyFeedback.get(copy);
+        if (!state) {
+          state = { label: copy.textContent, timer: null, request: 0 };
+          this.copyFeedback.set(copy, state);
+        }
+        const request = ++state.request;
+        if (state.timer !== null) clearTimeout(state.timer);
+        state.timer = null;
+        copy.textContent = state.label;
+
+        try {
+          const clipboard = navigator.clipboard;
+          if (typeof clipboard?.writeText !== "function") return;
+          const write = clipboard.writeText(content);
+          if (!write || typeof write.then !== "function") return;
+          Promise.resolve(write).then(() => {
+            if (state.request !== request) return;
+            copy.textContent = "Copied";
+            state.timer = setTimeout(() => {
+              if (state.request !== request) return;
+              copy.textContent = state.label;
+              state.timer = null;
+            }, 1200);
+          }).catch(() => {
+            if (state.request !== request) return;
+            copy.textContent = state.label;
+            state.timer = null;
+          });
+        } catch {
+          if (state.request === request) {
+            copy.textContent = state.label;
+            state.timer = null;
+          }
+        }
+      }
     }
     const retry = event.target.closest("[data-retry-id]"); if (retry) this.onRetry?.(retry.dataset.retryId);
     const suggestion = event.target.closest("[data-suggestion]"); if (suggestion) this.onAsk?.(suggestion.dataset.suggestion);
@@ -326,13 +429,17 @@ class AskMantoshApp {
   }
   newConversationId() { return `web_${crypto.randomUUID().replaceAll("-", "_")}`; }
   loadSession() {
+    const previousMessages = this.messages;
+    const previousId = this.id;
+    const previousConversationId = this.conversationId;
+    const previousNodes = new Map(this.view.nodes);
     try {
       const snapshot = JSON.parse(window.sessionStorage.getItem(this.storageKey) || "null");
       if (!snapshot || !Array.isArray(snapshot.messages)) return false;
       if (/^[a-zA-Z0-9_-]{16,128}$/.test(snapshot.conversationId || "")) this.conversationId = snapshot.conversationId;
       this.messages = snapshot.messages.slice(-20)
         .filter((message) => message && ["user", "assistant"].includes(message.role) && typeof message.text === "string")
-        .map((message) => ({ ...message, sources: Array.isArray(message.sources) ? message.sources : [], recommendations: Array.isArray(message.recommendations) ? message.recommendations : [], followUps: Array.isArray(message.followUps) ? message.followUps : [], attemptErrors: Array.isArray(message.attemptErrors) ? message.attemptErrors : [] }));
+        .map((message) => ({ ...message, sources: Array.isArray(message.sources) ? message.sources : [], recommendations: Array.isArray(message.recommendations) ? message.recommendations : [], suppressFollowUps: message.suppressFollowUps === true, followUps: message.suppressFollowUps === true ? [] : Array.isArray(message.followUps) ? message.followUps : [], attemptErrors: Array.isArray(message.attemptErrors) ? message.attemptErrors : [] }));
       this.messages.forEach((message) => {
         if (message.role === "assistant" && !message.text && !message.error) message.error = "The previous response was interrupted. Try again.";
         this.view.add(message);
@@ -340,17 +447,25 @@ class AskMantoshApp {
       });
       this.id = this.messages.reduce((highest, message) => Math.max(highest, Number(message.id) || 0), 0);
       const latestAssistant = [...this.messages].reverse().find((message) => message.role === "assistant");
-      if (latestAssistant?.followUps?.length && !latestAssistant.error) {
+      if (latestAssistant?.suppressFollowUps === true) {
+        this.view.setSuggestions([], (question) => this.ask(question), true);
+      } else if (latestAssistant?.followUps?.length && !latestAssistant.error) {
         latestAssistant.followUps = this.unaskedFollowUps(this.usableFollowUps(latestAssistant.followUps));
         if (!latestAssistant.followUps.length) latestAssistant.followUps = this.unaskedFollowUps(this.contextualFollowUps(latestAssistant));
         this.view.setSuggestions(latestAssistant.followUps, (question) => this.ask(question), true);
       }
       return this.messages.length > 0;
-    } catch { return false; }
+    } catch {
+      this.messages = previousMessages;
+      this.id = previousId;
+      this.conversationId = previousConversationId;
+      this.view.nodes = previousNodes;
+      return false;
+    }
   }
   saveSession() {
     try {
-      const messages = this.messages.slice(-20).map(({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors }) => ({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors }));
+      const messages = this.messages.slice(-20).map(({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors, reuseQuestion, suppressFollowUps }) => ({ id, role, text, question, sources, recommendations, followUps, error, action, attemptErrors, reuseQuestion, suppressFollowUps }));
       window.sessionStorage.setItem(this.storageKey, JSON.stringify({ conversationId: this.conversationId, messages }));
     } catch { /* Chat remains usable when storage is unavailable. */ }
   }
@@ -360,7 +475,7 @@ class AskMantoshApp {
     toggle.addEventListener("click", () => this.open()); exportButton.addEventListener("click", () => this.exportConversation()); minimize.addEventListener("click", () => this.close()); clear.addEventListener("click", () => this.clearConversation()); backdrop.addEventListener("click", () => this.close());
     form.addEventListener("submit", (event) => { event.preventDefault(); this.ask(input.value); });
     suggestions.addEventListener("click", (event) => { const button = event.target.closest("[data-suggestion]"); if (button) this.ask(button.dataset.suggestion); });
-    input.addEventListener("input", () => this.resize()); input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); this.ask(input.value); } });
+    input.addEventListener("input", () => this.resize()); input.addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); this.ask(input.value); } });
     document.addEventListener("keydown", (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); this.open(); } if (event.key === "Escape" && !panel.hidden) this.close(); });
     panel.addEventListener("keydown", (event) => this.trapFocus(event));
     this.view.onAsk = (question) => this.ask(question);
@@ -402,6 +517,12 @@ class AskMantoshApp {
       this.clientScript?.remove();
       this.clientScript = null;
       this.previousFocus?.focus?.();
+      const active = document.activeElement;
+      if (!active || active === document || active === document.body
+        || active === document.documentElement || active.isConnected === false
+        || this.elements.panel.contains(active)) {
+        this.elements.toggle.focus({ preventScroll: true });
+      }
     }
   }
   clearConversation() {
@@ -456,7 +577,7 @@ class AskMantoshApp {
     const panel = this.elements.panel;
     const selector = "button, [href], input, select, textarea, [tabindex]";
     const focusable = [...panel.querySelectorAll(selector)].filter((element) => {
-      if (element.matches(":disabled") || element.getAttribute("aria-disabled") === "true") return false;
+      if (element.matches(":disabled") || (element.getAttribute("aria-disabled") === "true" && element !== this.elements.exportButton)) return false;
       if (element.closest("[hidden], [inert]")) return false;
       const style = window.getComputedStyle(element);
       if (style.display === "none" || style.visibility === "hidden") return false;
@@ -477,6 +598,20 @@ class AskMantoshApp {
   retry(messageId) {
     const assistant = this.messages.find((message) => String(message.id) === String(messageId) && message.role === "assistant");
     if (!assistant?.question || this.controller) return;
+    if (assistant.reuseQuestion) {
+      const { input } = this.elements;
+      if (input.value === "") {
+        input.value = assistant.question;
+        this.resize();
+        this.showTemporaryStatus("Original question ready. You can send it after the stated wait.");
+      } else if (input.value.trim() !== assistant.question.trim()) {
+        this.showTemporaryStatus("Your draft is unchanged. Replace it with the original question manually if you prefer.");
+      } else {
+        this.showTemporaryStatus("Original question is ready to send after the stated wait.");
+      }
+      input.focus();
+      return;
+    }
     assistant.attemptErrors ||= [];
     if (assistant.error) assistant.attemptErrors.push(assistant.error);
     assistant.error = "";
@@ -485,6 +620,7 @@ class AskMantoshApp {
     assistant.sources = [];
     assistant.recommendations = [];
     assistant.followUps = [];
+    assistant.suppressFollowUps = false;
     if (document.activeElement?.getAttribute("data-retry-id") === String(assistant.id)) {
       this.elements.input.focus({ preventScroll: true });
     }
@@ -511,6 +647,12 @@ class AskMantoshApp {
       return;
     }
     clearTimeout(this.emptyStatusTimer); this.emptyStatusTimer = null; this.open();
+    const activeSuggestion = document.activeElement;
+    if (!retryAssistant && activeSuggestion?.matches("button[data-suggestion]")
+      && this.elements.suggestions.contains(activeSuggestion)
+      && activeSuggestion.dataset.suggestion.trim() === question) {
+      this.elements.input.focus({ preventScroll: true });
+    }
     const generation = this.generation;
     const assistant = retryAssistant || (this.add("user", question), this.add("assistant", "", { question, sources: [], attemptErrors: [] }));
     if (retryAssistant) this.view.updateAssistant(assistant, { streaming: true });
@@ -526,6 +668,7 @@ class AskMantoshApp {
           assistant.sources = data.sources || [];
           assistant.recommendations = data.recommendations || [];
           assistant.followUps = data.followUpQuestions || data.suggestedQuestions || [];
+          assistant.suppressFollowUps = data.suppressFollowUps === true || data.relevanceGate?.decision === "clearly_unrelated";
           assistant.action = data.action || null;
           if (/^[a-zA-Z0-9_-]{16,128}$/.test(data.conversationId || "")) this.conversationId = data.conversationId;
         }
@@ -543,13 +686,18 @@ class AskMantoshApp {
         assistant.error = error instanceof TypeError
           ? "Ask Mantosh couldn't be reached. Check your connection and try again."
           : (error.message || "I couldn't answer that right now. Please try again.");
+        assistant.reuseQuestion = error.status === 429 && error.code === "request_rate_limit_reached";
         this.finish(assistant);
       }
     } finally { if (this.controller === controller) { this.controller = null; this.updateExportAvailability(); } }
   }
   finish(message) {
-    message.followUps = this.unaskedFollowUps(this.usableFollowUps(message.followUps));
-    if (!message.followUps.length) message.followUps = this.unaskedFollowUps(this.contextualFollowUps(message));
+    if (message.suppressFollowUps === true) {
+      message.followUps = [];
+    } else {
+      message.followUps = this.unaskedFollowUps(this.usableFollowUps(message.followUps));
+      if (!message.followUps.length) message.followUps = this.unaskedFollowUps(this.contextualFollowUps(message));
+    }
     message.text = this.stripResponseSections(message.text);
     this.view.setStreaming(false);
     this.view.updateAssistant(message);
