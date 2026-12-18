@@ -72,6 +72,8 @@ git diff --check
 Or run each step individually:
 
 ```bash
+npm run test:protected-paths
+npm run test:ai-referral
 node scripts/generate-seo.mjs
 node scripts/build-pages.mjs
 node scripts/audit-site.mjs
@@ -86,6 +88,7 @@ node scripts/audit-docs.mjs
 node scripts/audit-content-sections.mjs
 node scripts/audit-ask-mantosh-coverage.mjs
 npm run audit:performance-budget
+node scripts/audit-test-floor.mjs
 npm test --prefix chat-worker
 npm run test:browser
 git diff --check
