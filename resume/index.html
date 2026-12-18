@@ -39,6 +39,9 @@
         analytics.defer = true;
         analytics.dataset.domain = "mantoshkumar1.github.io";
         analytics.src = "https://plausible.io/js/script.js";
+        analytics.addEventListener("load", () => {
+          window.dispatchEvent(new Event("plausible-ready"));
+        }, { once: true });
         document.head.append(analytics);
       }, { once: true });
     </script>
@@ -85,6 +88,9 @@
           <a class="resume-resource-link download" href="Resume-MantoshKumar-MSc-CS.pdf" download>
             <span>Download résumé</span><span aria-hidden="true">↓</span>
           </a>
+          <a class="resume-resource-link" href="#resume-experience">
+            <span>Read the HTML summary</span><span aria-hidden="true">→</span>
+          </a>
           <a class="resume-resource-link" href="https://www.linkedin.com/in/mantoshk/" target="_blank" rel="noreferrer">
             <span>LinkedIn</span><span aria-hidden="true">↗</span>
           </a>
@@ -94,7 +100,7 @@
         </div>
 
         <div class="resume-section">
-          <h2 class="resume-section-label">Experience</h2>
+          <h2 class="resume-section-label" id="resume-experience">Experience</h2>
           <ul class="resume-list">
             <li><strong>Canada</strong> — Nokia</li>
             <li><strong>Germany</strong> — Intel → Siemens → KI Labs</li>

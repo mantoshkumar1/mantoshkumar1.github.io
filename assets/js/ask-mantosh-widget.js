@@ -54,14 +54,16 @@
     menuButton.dataset.hasCurrent = currentPage ? "true" : "false";
     menuButton.setAttribute("aria-controls", navigation.id);
     menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", currentPage ? `Open navigation. Current page: ${currentPage}` : "Open navigation");
+    menuButton.setAttribute("aria-label", currentPage ? `Open navigation. Current page: ${currentPage}` : "Menu: open navigation");
     menuButton.textContent = `${closedLabel} ▾`;
-    navigation.insertBefore(menuButton, navigation.querySelector(".appearance-control"));
+    const firstNavigationLink = Array.from(navigation.children).find((child) => child.matches("a"));
+    const appearanceControl = Array.from(navigation.children).find((child) => child.matches(".appearance-control"));
+    navigation.insertBefore(menuButton, firstNavigationLink || appearanceControl);
 
     const setNavigationOpen = (open) => {
       navigation.classList.toggle("mobile-nav-expanded", open);
       menuButton.setAttribute("aria-expanded", String(open));
-      menuButton.setAttribute("aria-label", open ? "Close navigation" : (currentPage ? `Open navigation. Current page: ${currentPage}` : "Open navigation"));
+      menuButton.setAttribute("aria-label", open ? "Close navigation" : (currentPage ? `Open navigation. Current page: ${currentPage}` : "Menu: open navigation"));
       menuButton.textContent = open ? "Close" : `${closedLabel} ▾`;
     };
 
@@ -111,7 +113,7 @@
         </div>
       </div>
       <div class="ask-mantosh-body">
-        <div class="ask-mantosh-conversation"><div class="ask-mantosh-messages" id="ask-mantosh-messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Ask Mantosh conversation"></div><button class="ask-mantosh-jump" id="ask-mantosh-jump" type="button" hidden>Jump to latest</button></div>
+        <div class="ask-mantosh-conversation"><div class="ask-mantosh-messages" id="ask-mantosh-messages" tabindex="-1" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Ask Mantosh conversation"></div><button class="ask-mantosh-jump" id="ask-mantosh-jump" type="button" hidden>Jump to latest</button></div>
         <div class="ask-mantosh-suggestions" id="ask-mantosh-suggestions" role="group" aria-label="Suggested questions" hidden></div>
         <div class="ask-mantosh-status" id="ask-mantosh-status" role="status" aria-live="polite"></div>
         <div class="ask-mantosh-composer-hint" aria-hidden="true"><span><kbd>Enter</kbd> send</span><span><kbd>Shift</kbd> + <kbd>Enter</kbd> new line</span></div>
@@ -126,7 +128,11 @@
       const client = document.createElement("script");
       client.src = "/assets/js/main.js?v=20260716-13";
       client.addEventListener("load", resolve, { once: true });
-      client.addEventListener("error", reject, { once: true });
+      client.addEventListener("error", () => {
+        clientPromise = null;
+        client.remove();
+        reject(new Error("Ask Mantosh client failed to load"));
+      }, { once: true });
       document.body.append(client);
     });
     return clientPromise;
@@ -141,7 +147,7 @@
       toggle.dataset.clientReady = "true";
       toggle.click();
     }).catch(() => {
-      toggle.setAttribute("aria-disabled", "true");
+      // Keep the launcher available so a later explicit click can retry.
     });
   }, { capture: true });
 
@@ -153,10 +159,14 @@
     loadClient().then(() => {
       toggle.dataset.clientReady = "true";
       trigger.click();
+    }).catch(() => {
+      // A later explicit activation may retry after a load failure.
     });
   }, { capture: true });
 
   if (window.location.hash === "#ask-mantosh") {
-    loadClient().then(() => { toggle.dataset.clientReady = "true"; });
+    loadClient().then(() => { toggle.dataset.clientReady = "true"; }).catch(() => {
+      // Leave later explicit launcher activation available after a load failure.
+    });
   }
 })();
