@@ -69,6 +69,7 @@ function socialResponse(response, conversationId) {
   return {
     answer: response.answer, sources: [], relatedArticles: [], relatedProjects: [], relatedNotes: [], recommendations: [],
     followUpQuestions: response.followUpQuestions, suggestedQuestions: response.followUpQuestions, confidence: response.confidence || "high",
+    ...(response.suppressFollowUps === true ? { suppressFollowUps: true } : {}),
     conversationId, success: true
   };
 }
@@ -258,7 +259,7 @@ export default {
       if (lexicalRelevance.decision === "clearly_unrelated") {
         const result = socialResponse({
           answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem.",
-          followUpQuestions: [], confidence: "low"
+          followUpQuestions: [], confidence: "low", suppressFollowUps: true
         }, conversationId);
         result.relevanceGate = lexicalRelevance;
         analytics.trackAggregatesInBackground(ctx, [
