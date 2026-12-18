@@ -45,6 +45,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:protected-paths
+      - run: npm run test:ai-referral
       - name: Verify linked public Pages output
         run: npm run test:pages-output
       - run: npx playwright install --with-deps chromium
