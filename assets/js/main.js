@@ -177,6 +177,9 @@ class ChatApi {
     const contentType = response.headers.get("Content-Type") || "";
     if (contentType.includes("application/json")) {
       const payload = await response.json();
+      if (typeof payload?.answer !== "string" || !payload.answer.trim()) {
+        throw new Error("I couldn't answer that right now. Please try again.");
+      }
       onEvent("metadata", payload);
       if (payload.answer) onEvent("response.output_text.delta", { delta: payload.answer });
       onEvent("done", {});
@@ -205,7 +208,9 @@ class ChatApi {
     const type = frame.match(/^event:\s*(.+)$/m)?.[1] || "message";
     const raw = frame.match(/^data:\s*(.+)$/m)?.[1];
     if (!raw) return;
-    try { onEvent(type, JSON.parse(raw)); } catch { /* Ignore malformed upstream frames. */ }
+    let data;
+    try { data = JSON.parse(raw); } catch { return; /* Ignore malformed upstream frames. */ }
+    onEvent(type, data);
   }
 }
 
