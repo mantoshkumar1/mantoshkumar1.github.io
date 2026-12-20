@@ -17,9 +17,9 @@ Last verified Worker deployment: GitHub's latest recorded release as of 2026-12-
 
 ## Published inventory
 
-- SEO-configured public pages: home, projects index, six project case studies, Insights index, seven engineering articles and notes, experience, résumé, contact, a live Buttondown email subscription with RSS, accessibility statement, and custom 404.
+- SEO-configured public pages: home, projects index, seven project case studies, Insights index, ten engineering articles and notes, experience, résumé, contact, a live Buttondown email subscription with RSS, accessibility statement, and custom 404.
 - The repository contains 22 public Ask Mantosh documents: seven project sources, ten Insights sources, three résumé-backed experience and academic-achievement sources, one role-by-role résumé source, and one evidence-backed profile and fit guide. This source inventory does not establish the live indexed document count.
-- Whole-site Ask Mantosh coverage: 15 evidence-bearing routes, seven deterministic utility destinations, and nine explicit no-index legacy or error routes cover all 30 public HTML routes.
+- Whole-site Ask Mantosh coverage: 19 evidence-bearing routes, seven deterministic utility destinations, and nine explicit no-index legacy or error routes cover all 34 public HTML routes.
 - One résumé PDF served for in-browser preview and explicit download.
 - Sitemap, RSS feed, `robots.txt`, `llms.txt`, JSON-LD, Open Graph, Twitter Card, manifest, icons, and a 1200×630 social image.
 - A visitor-controlled Auto, Light, Dark, Soft, and High contrast appearance setting. Soft is the first-visit default; an early initializer prevents a dark-theme flash, explicit choices persist on the device, and Auto follows the operating system.
