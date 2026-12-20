@@ -12,19 +12,19 @@ url: "/insights/product-builds-the-system-that-will-maintain-it.html"
 
 # When a Product Builds the System That Will Maintain It
 
-PingStep is both the product being built and the real workload teaching DogBuild what an AI coding control plane must do. DogBuild is being incubated inside the PingStep workspace, behind a hard boundary, so it can be proven on real engineering work before extraction.
+PingStep is both the product being built and the real workload teaching DogBuild what an AI coding control plane must do. This note proposes incubating DogBuild inside the PingStep workspace, behind a hard boundary, so its contracts can be tested on real engineering work before extraction.
 
 ## Core insight
 
-The relationship is a bootstrap loop:
+The proposed relationship is a bootstrap loop:
 
 1. PingStep runs real work with multiple AI workers.
 2. Repeated coordination failures become evidence.
 3. Reusable fixes become DogBuild contracts.
-4. A repository-neutral DogBuild kernel is proven inside the PingStep workload.
+4. A repository-neutral DogBuild kernel would be proven inside the PingStep workload.
 5. The extracted system can later coordinate PingStep itself.
 
-This is similar to a self-hosting compiler: the current tools produce the first version of the system that will later participate in maintaining itself.
+The design resembles a self-hosting compiler: the current tools would produce the first version of the system that could later participate in maintaining itself.
 
 ## Architecture boundary
 

@@ -71,8 +71,8 @@
           <header class="resume-header">
             <p class="eyebrow">AI-assisted engineering • 6 minute read • <time datetime="2026-08-29">Aug 29, 2026</time></p>
             <h1>When a product builds the system that will maintain it</h1>
-            <p>PingStep did more than reveal what an AI coding control plane should do. It became the real workload from which DogBuild could be designed, tested, and eventually extracted.</p>
-            <p>The unusual part is the direction of travel: DogBuild is being born inside the product it is intended to maintain.</p>
+            <p>PingStep did more than reveal what an AI coding control plane should do. It provides the real workload on which this note proposes to design, test, and eventually extract DogBuild.</p>
+            <p>The proposed direction is unusual: incubate DogBuild inside the product it is intended to maintain, behind a hard boundary.</p>
           </header>
 
           <section class="resume-section">
@@ -87,7 +87,7 @@
             <p>This resembles a self-hosting compiler: build the first version with the tools available, prove it on real work, then let the new system participate in maintaining the system that produced it.</p>
 
             <figure class="project-architecture" aria-labelledby="bootstrap-architecture-caption">
-              <figcaption id="bootstrap-architecture-caption"><strong>From product pressure to a reusable control plane</strong><span>Real failures flow into DogBuild; proven control flows back to PingStep.</span></figcaption>
+              <figcaption id="bootstrap-architecture-caption"><strong>From product pressure to a reusable control plane</strong><span>In the proposed loop, real failures would inform DogBuild; proven control could flow back to PingStep.</span></figcaption>
               <ul class="architecture-boundaries" aria-label="System boundaries">
                 <li><strong>PingStep</strong><span>Customer product and real engineering workload</span></li>
                 <li><strong>DogBuild kernel</strong><span>Repository-neutral state, routing, evidence, and authority rules</span></li>
@@ -100,18 +100,18 @@
                     <li><small>PingStep</small><strong>Run real work</strong><span>Two agents, one repository, real launch gates</span></li>
                     <li><small>Evidence</small><strong>Expose friction</strong><span>Stale boards, lost findings, ambiguous heads</span></li>
                     <li><small>Contract</small><strong>Encode the rule</strong><span>Durable state, exact commits, bounded authority</span></li>
-                    <li><small>DogBuild</small><strong>Prove the kernel</strong><span>Incubate inside the workload before extraction</span></li>
+                    <li><small>DogBuild</small><strong>Prove the kernel</strong><span>Proposed incubation inside the workload before extraction</span></li>
                     <li><small>Return</small><strong>Maintain PingStep</strong><span>Route work until a real human decision is required</span></li>
                   </ol>
                 </section>
               </div>
-              <p class="architecture-guardrail"><strong>Guardrail:</strong> PingStep's customer runtime must never depend on DogBuild. The incubated control-plane code lives behind a hard repository boundary and is extracted only after its contracts are proven.</p>
+              <p class="architecture-guardrail"><strong>Guardrail:</strong> PingStep's customer runtime must never depend on DogBuild. The proposed control-plane code must live behind a hard repository boundary and be extracted only after its contracts are proven.</p>
             </figure>
           </section>
 
           <section class="resume-section">
             <h2>This is self-hosting, not circular coupling</h2>
-            <p>Putting the first kernel under a <code>dogbuild/</code> directory in the PingStep workspace does not mean mixing two products. It means using the closest real laboratory while preserving an extraction boundary from day one.</p>
+            <p>The proposal places the first kernel under a <code>dogbuild/</code> directory in the PingStep workspace. This would use the closest real laboratory while preserving an extraction boundary from day one.</p>
             <ul class="case-study-list">
               <li><strong>DogBuild core stays generic.</strong> It knows tasks, roles, evidence, commit identity, authority, and state transitions. It does not know PingStep's pricing, monitoring semantics, or customer data.</li>
               <li><strong>The PingStep adapter stays specific.</strong> It declares the board, workers, review gates, launch boundaries, and project commands.</li>
