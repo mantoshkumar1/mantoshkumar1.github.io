@@ -11,9 +11,9 @@ The full desktop and mobile Chromium suite remains in place. The Technical SEO a
 The browser checks cover:
 
 - the main recruiter path from home through experience, projects, résumé, and contact;
-- whole-card project and Insight navigation, plus the guiding question, evidence, capability, reflection, and connected-reading structure on all six project case studies;
+- whole-card project and Insight navigation, plus the guiding question, evidence, capability, reflection, and connected-reading structure on all seven project case studies;
 - all five appearance choices, horizontal overflow, header clearance, and visible primary actions;
-- automated WCAG 2 A/AA checks with Axe on the five critical pages and every explicit theme;
+- automated WCAG 2 A/AA checks with Axe on the six critical pages and every explicit theme;
 - newsletter form validation, résumé resources, and copy-email fallback;
 - Ask Mantosh first-message submission without onboarding gates, balanced intent-aware response rendering, randomized portfolio prompts, page-aware project prompts, related reading, persistent next-question nudges, restored clickable follow-ups, grounded-source labels, minimize-and-resume history, text export, and deliberate close-and-clear behavior using a controlled response fixture.
 
