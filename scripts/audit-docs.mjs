@@ -1,3 +1,4 @@
+import { countPublicKnowledge, validateKnowledgeCountClaims } from "./knowledge-count-audit.mjs";
 import { access, readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
@@ -72,17 +73,10 @@ for (const value of ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/baai/bge-m3", "
   requireText(state, value, "system state");
 }
 
-const knowledgeDirectories = ["projects", "articles", "notes", "experience", "resume", "faq"];
-let publicDocuments = 0;
-for (const directory of knowledgeDirectories) {
-  const path = join(root, "knowledge", directory);
-  let entries = [];
-  try { entries = await readdir(path); } catch { continue; }
-  for (const entry of entries.filter((name) => name.endsWith(".md") && !name.startsWith("_"))) {
-    const document = await readFile(join(path, entry), "utf8");
-    if (/^visibility:\s*["']?public["']?\s*$/m.test(document)) publicDocuments += 1;
-  }
-}
+const inventory = await countPublicKnowledge(join(root, "knowledge"));
+const publicDocuments = inventory.total;
+failures.push(...validateKnowledgeCountClaims(state, knowledgeReadme, inventory));
+
 requireText(state, `${publicDocuments} public Ask Mantosh documents`, "system state");
 requireText(knowledgeReadme, `${publicDocuments} source documents`, "knowledge README");
 requireText(knowledgeReadme, "FAQ: About Mantosh and Where His Experience Can Help", "knowledge README");
