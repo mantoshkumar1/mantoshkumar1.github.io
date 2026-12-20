@@ -81,3 +81,50 @@ test("checks the public corpus listing against category counts", () => {
   const readme = "## Current public corpus\n1 source documents.\n- \x60Article: Wrong category\x60\n";
   assert.ok(validateKnowledgeCountClaims(state, readme, inventory).some((failure) => failure.includes("listed articles")));
 });
+
+test("checks current claims after historical clauses", () => {
+  const inventory = { total: 22, counts: { projects: 7, articles: 5, notes: 5, experience: 3, resume: 1, faq: 1 } };
+  const state = "## Published inventory\n22 public Ask Mantosh documents.\n## Known limits\nUnknown.";
+  const readme = "## Current public corpus\n22 source documents.";
+  for (const [claim, expected] of [
+    ["Previously 17 public knowledge documents, but currently 99 public Ask Mantosh documents.", "99 public Ask Mantosh documents"],
+    ["Previously one project source, but currently 99 project sources.", "99 project sources"],
+    ["Previously 17 public knowledge documents, but currently 99 indexed documents.", "unverified live index"],
+    ["Currently 99 public knowledge documents, previously 17 public knowledge documents.", "99 public knowledge documents"]
+  ]) {
+    const failures = validateKnowledgeCountClaims(state + "\n" + claim, readme, inventory);
+    assert.ok(failures.some((failure) => failure.includes(expected)), claim);
+  }
+  for (const claim of [
+    "Previously 17 public knowledge documents.",
+    "Previously one project source and two Insights sources.",
+    "Previously 17 public knowledge documents, but currently 22 public Ask Mantosh documents.",
+    "Previously 22 browser checks, but currently 554 labelled cases."
+  ]) assert.deepEqual(validateKnowledgeCountClaims(state + "\n" + claim, readme, inventory), [], claim);
+});
+
+test("counts visibility using the existing sync parser's key and assignment semantics", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const sync = await readFile(new URL("../chat-worker/scripts/sync-knowledge.mjs", import.meta.url), "utf8");
+  const functions = sync.slice(sync.indexOf("function value("), sync.indexOf("function toSearchText"));
+  const parse = new Function("categories", functions + ";return parseMarkdown;")(new Set(["project"]));
+  const root = await mkdtemp(join(tmpdir(), "knowledge-visibility-"));
+  try {
+    await mkdir(join(root, "projects"));
+    const header = "---\ntitle: Test\nslug: test\ncategory: project\ntags: []\nsummary: Test\nlast_updated: 2026-12-20\nrelated_topics: []\nurl: /projects/test.html\n";
+    for (const [visibility, expected] of [
+      ["  visibility: public", 1],
+      ["visibility: public\nvisibility: draft", 0],
+      ["visibility: private\n  visibility: 'public'", 1],
+      ["visibility: private", 0],
+      ["visibility: draft", 0]
+    ]) {
+      const doc = header + visibility + "\n---\nBody\n";
+      assert.equal(Number(parse("knowledge/projects/test.md", doc).visibility === "public"), expected);
+      await writeFile(join(root, "projects/test.md"), doc);
+      assert.equal((await countPublicKnowledge(root)).total, expected, visibility);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

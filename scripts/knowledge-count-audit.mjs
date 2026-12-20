@@ -13,7 +13,16 @@ export async function countPublicKnowledge(knowledgeRoot) {
       } else if (entry.isFile() && entry.name.endsWith(".md") && !entry.name.startsWith("_")) {
         const raw = await readFile(path, "utf8");
         const front = raw.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1];
-        if (front && /^visibility:\s*["']?public["']?\s*$/m.test(front)) counts[category] += 1;
+        let visibility;
+        for (const line of (front ?? "").split(/\r?\n/)) {
+          const separator = line.indexOf(":");
+          if (separator < 1 || line.trimStart().startsWith("#")) continue;
+          if (line.slice(0, separator).trim() === "visibility") {
+            // Match the sync parser: trimmed keys and the last assigned value win.
+            visibility = line.slice(separator + 1).trim().replace(/^['"]|['"]$/g, "");
+          }
+        }
+        if (visibility === "public") counts[category] += 1;
       }
     }
   }
@@ -59,21 +68,29 @@ export function validateKnowledgeCountClaims(state, readme, inventory) {
     ["resume", "(?:role-by-role\\s+résumé|résumé|resume)\\s+(?:sources?|documents?)"],
     ["faq", "(?:evidence-backed\\s+profile\\s+and\\s+fit\\s+guide|profile\\s+and\\s+fit\\s+guide|FAQ\\s+(?:sources?|documents?))"]
   ].map(([key, pattern]) => [key, new RegExp("\\b" + number + "\\s+" + pattern + "\\b", "gi")]);
+  // A historical cue applies to its claim, not to a later current clause.
+  function historicalClaim(sentence, index, length) {
+    const prefix = sentence.slice(0, index);
+    const cues = /\b(historically|previously|formerly|used to|historical|in 20\d\d|as of 20\d\d|but|however|whereas|currently|now|today|current)\b/gi;
+    let last;
+    for (const cue of prefix.matchAll(cues)) last = cue[1];
+    if (last && /^(?:historically|previously|formerly|used to|historical|in 20\d\d|as of 20\d\d)$/i.test(last)) return true;
+    return /^\s+(?:historically|previously|formerly|in 20\d\d|as of 20\d\d)\b/i.test(sentence.slice(index + length));
+  }
   for (const [label, content] of sections) {
     if (content === null) { failures.push(label + ": missing section"); continue; }
     // Restrict claims to current inventory sections and explicit corpus nouns.
     // Historical passages and unrelated test/evaluation counts are not inventory.
     for (const sentence of content.split(/(?<=[.!?;])\s+|\n(?=- )/)) {
-      if (/\b(?:historically|previously|formerly|used to|historical|in 20\d\d|as of 20\d\d)\b/i.test(sentence)) continue;
       for (const match of sentence.matchAll(totalPattern)) {
-        if (value(match[1]) !== total) failures.push(label + ": " + match[0] + "; expected " + total);
+        if (!historicalClaim(sentence, match.index, match[0].length) && value(match[1]) !== total) failures.push(label + ": " + match[0] + "; expected " + total);
       }
       for (const match of sentence.matchAll(indexPattern)) {
-        failures.push(label + ": unverified live index count: " + match[0]);
+        if (!historicalClaim(sentence, match.index, match[0].length)) failures.push(label + ": unverified live index count: " + match[0]);
       }
       for (const [key, pattern] of categoryPatterns) {
         for (const match of sentence.matchAll(pattern)) {
-          if (value(match[1]) !== expected[key]) failures.push(label + ": " + match[0] + "; expected " + expected[key]);
+          if (!historicalClaim(sentence, match.index, match[0].length) && value(match[1]) !== expected[key]) failures.push(label + ": " + match[0] + "; expected " + expected[key]);
         }
       }
     }
