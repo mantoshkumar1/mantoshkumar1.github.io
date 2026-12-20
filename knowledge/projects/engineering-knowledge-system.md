@@ -65,7 +65,7 @@ After GitHub Pages deploys, a revision-aware smoke check verifies the exact comm
 
 - SEO-configured public pages and structured discoverability files.
 - A reviewed public Ask Mantosh knowledge corpus, including this source.
-- Seventy Worker tests covering contracts, deterministic social and achievement routing, confidence-based lexical relevance gating, privacy-safe aggregate telemetry, quotas, OIDC, retrieval, prompting, audience-presentation isolation, citation repair, subjective questions, explicit achievement gating, and failure paths, plus twenty desktop/mobile browser checks.
+- The [Technical SEO audit job](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/50210272112/job/154852769669) for main commit `9a7543d59956d446d01adabec4b95a1d08a053c3` on 2026-12-18 recorded 94 Worker tests covering contracts, deterministic social and achievement routing, confidence-based lexical relevance gating, privacy-safe aggregate telemetry, quotas, OIDC, retrieval, prompting, audience-presentation isolation, citation repair, subjective questions, explicit achievement gating, and failure paths; 72 aggregate browser checks passed at 02:35:55 UTC. These counts describe that run, not a guarantee for future runs.
 - A committed offline evaluation result that currently records 554 of 554 cases and 9,734 of 9,734 objective assertions passing.
 
 ## Current limits
