@@ -1,5 +1,72 @@
 import { test, expect } from "@playwright/test";
 
+async function clickWithFailureSample(locator, testInfo) {
+  try {
+    await locator.click();
+  } catch (originalError) {
+    try {
+      const sample = await locator.evaluate((target) => {
+        const clip = (value) => String(value ?? "").slice(0, 160);
+        const describe = (el) => el ? {
+          tag: clip(el.tagName), id: clip(el.id), class: clip(el.getAttribute("class"))
+        } : null;
+        const style = (el) => {
+          const s = getComputedStyle(el);
+          return Object.fromEntries([
+            "display", "visibility", "opacity", "pointerEvents", "transform",
+            "animationName", "animationDuration", "animationPlayState",
+            "transitionProperty", "transitionDuration"
+          ].map((key) => [key, clip(s[key])]));
+        };
+        const rect = target.getBoundingClientRect();
+        const x = rect.x + rect.width / 2;
+        const y = rect.y + rect.height / 2;
+        const inViewport = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
+        const hit = inViewport && typeof document.elementFromPoint === "function"
+          ? document.elementFromPoint(x, y) : null;
+        const ancestors = [];
+        let el = target.parentElement;
+        for (let i = 0; el && i < 6; i++, el = el.parentElement) {
+          ancestors.push({ element: describe(el), style: style(el) });
+        }
+        const animations = typeof target.getAnimations === "function"
+          ? target.getAnimations().slice(0, 8).map((a) => ({
+            playState: clip(a.playState), currentTime: clip(a.currentTime)
+          })) : null;
+        return {
+          name: "recruiter-first-click-post-failure",
+          url: clip(location.href), readyState: document.readyState,
+          visibilityState: document.visibilityState,
+          timestamp: new Date().toISOString(), timeOrigin: performance.timeOrigin,
+          elapsed: performance.now(),
+          reducedMotion: typeof matchMedia === "function"
+            ? matchMedia("(prefers-reduced-motion: reduce)").matches : null,
+          viewport: { width: innerWidth, height: innerHeight, scrollX, scrollY },
+          target: { ...describe(target), href: clip(target.getAttribute("href")),
+            text: clip(target.textContent), style: style(target) },
+          rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          hitTest: { x, y, inViewport, element: describe(hit),
+            targetContainsHit: hit ? target.contains(hit) : null },
+          ancestors, animations
+        };
+      }, undefined, { timeout: 250 });
+      const json = JSON.stringify(sample);
+      if (Buffer.byteLength(json, "utf8") > 16 * 1024) {
+        throw new Error("Diagnostic sample exceeds 16 KiB");
+      }
+      await testInfo.attach("recruiter-first-click-post-failure", {
+        body: Buffer.from(json), contentType: "application/json"
+      });
+    } catch (diagnosticError) {
+      // A secondary diagnostic failure must never replace the click error.
+      try {
+        console.warn("recruiter-first-click-post-failure UNAVAILABLE:", diagnosticError);
+      } catch {}
+    }
+    throw originalError;
+  }
+}
+
 // Only the local build and the controlled Ask response may be reached.
 test.beforeEach(async ({ context, baseURL }) => {
   const localOrigin = new URL(baseURL).origin;
@@ -9,9 +76,9 @@ test.beforeEach(async ({ context, baseURL }) => {
   });
 });
 
-test("recruiter path exposes résumé resources", async ({ page }) => {
+test("recruiter path exposes résumé resources", async ({ page }, testInfo) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /View experience/ }).first().click();
+  await clickWithFailureSample(page.getByRole("link", { name: /View experience/ }).first(), testInfo);
   await expect(page).toHaveURL(/\/experience\/$/);
   await page.getByRole("link", { name: /See projects/ }).last().click();
   await expect(page).toHaveURL(/\/projects\/$/);
