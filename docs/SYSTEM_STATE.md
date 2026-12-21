@@ -93,6 +93,8 @@ Cloudflare Cache API stores eligible embeddings, retrieval candidates, and first
 
 GitHub Pages and technical audits run automatically on pushes to `main`. Worker deployment is a separate Wrangler operation; D1 migrations are additive and must be applied before code that depends on them. The production Worker exposes `/health`, and knowledge synchronization is independent of Worker deployment. The offline evaluator imports the same Worker entry point with controlled bindings, so it does not call the deployed service or consume production quota.
 
+The committed Pages build copies the source privacy page into `dist/privacy/index.html`. The Pages-output regression builds the actual repository artifact, verifies the privacy body, canonical URL, homepage link and sitemap entry, and rejects an output copy with only the privacy directory removed while checking private/source exclusions. These are repository build checks, not an observation that this revision is deployed. Static-page delivery is separate from knowledge synchronization and deploying the Ask Mantosh Worker; its privacy navigation is not verified live by this build check.
+
 The repository currently enforces:
 
 - static build and SEO generation;
