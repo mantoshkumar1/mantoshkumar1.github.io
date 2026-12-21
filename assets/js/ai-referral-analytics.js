@@ -17,5 +17,9 @@
 
   // Optional integrations: enable one analytics provider independently.
   if (typeof window.umami?.track === "function") window.umami.track("AI referral", { source });
-  if (typeof window.plausible === "function") window.plausible("AI referral", { props: { source } });
+  const forwardPlausible = () => {
+    if (typeof window.plausible === "function") window.plausible("AI referral", { props: { source } });
+  };
+  if (typeof window.plausible === "function") forwardPlausible();
+  else window.addEventListener("plausible-ready", forwardPlausible, { once: true });
 })();
