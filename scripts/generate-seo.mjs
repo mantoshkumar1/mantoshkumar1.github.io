@@ -145,6 +145,9 @@ function generatedHead({ site, page, url, route, canonicalUrl = url }) {
         analytics.defer = true;
         analytics.dataset.domain = "${escapeHtml(site.analytics.domain)}";
         analytics.src = "https://plausible.io/js/script.js";
+        analytics.addEventListener("load", () => {
+          window.dispatchEvent(new Event("plausible-ready"));
+        }, { once: true });
         document.head.append(analytics);
       }, { once: true });
     </script>`
