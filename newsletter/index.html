@@ -38,6 +38,9 @@
         analytics.defer = true;
         analytics.dataset.domain = "mantoshkumar1.github.io";
         analytics.src = "https://plausible.io/js/script.js";
+        analytics.addEventListener("load", () => {
+          window.dispatchEvent(new Event("plausible-ready"));
+        }, { once: true });
         document.head.append(analytics);
       }, { once: true });
     </script>
@@ -73,6 +76,8 @@
             <p>Concise, evidence-backed notes on platform engineering, automation, backend systems, operational intelligence, and turning repeated work into reusable systems.</p>
             <a class="evidence-link newsletter-context-link" href="../insights/">Read current insights <span aria-hidden="true">→</span></a>
           </header>
+
+          <p class="newsletter-assurance"><a href="../privacy/">Privacy and data use</a></p>
 
           <form action="https://buttondown.com/api/emails/embed-subscribe/mantoshkumar" method="post" target="_blank" rel="noopener noreferrer" class="newsletter-form" data-buttondown-status="active">
             <label for="newsletter-email">Email address</label>
