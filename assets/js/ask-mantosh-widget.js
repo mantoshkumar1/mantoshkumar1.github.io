@@ -117,6 +117,7 @@
         <div class="ask-mantosh-suggestions" id="ask-mantosh-suggestions" role="group" aria-label="Suggested questions" hidden></div>
         <div class="ask-mantosh-status" id="ask-mantosh-status" role="status" aria-live="polite"></div>
         <div class="ask-mantosh-composer-hint" aria-hidden="true"><span><kbd>Enter</kbd> send</span><span><kbd>Shift</kbd> + <kbd>Enter</kbd> new line</span></div>
+        <a class="evidence-link" href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy and data use<span class="sr-only"> (opens in a new tab)</span></a>
         <form class="ask-mantosh-composer" id="ask-mantosh-form"><label class="sr-only" for="ask-mantosh-input">Ask about my work</label><textarea id="ask-mantosh-input" rows="1" placeholder="Ask about my work..." maxlength="1000"></textarea><button class="ask-mantosh-send" id="ask-mantosh-send" type="submit" aria-label="Send message">Send</button></form>
       </div>
     </section>`);

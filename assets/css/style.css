@@ -3849,3 +3849,9 @@ html[data-theme="contrast"] .ask-mantosh-send:focus-visible { background: #fff; 
     outline-color: currentColor;
   }
 }
+
+#ask-mantosh-panel .evidence-link {
+  color: var(--text);
+  background-color: var(--bg);
+  transition: none;
+}
