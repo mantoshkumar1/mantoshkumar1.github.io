@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Pages installs Chromium only. The SEO audit and local runs include the full matrix.
+const pagesBuild = process.env.GITHUB_WORKFLOW === "Build and deploy GitHub Pages";
+const criticalSpec = "**/cross-browser-critical.spec.mjs";
+
 export default defineConfig({
   testDir: "tests/browser",
   outputDir: "test-results",
@@ -30,6 +34,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-chromium",
+      testIgnore: criticalSpec,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 1000 },
@@ -37,10 +42,21 @@ export default defineConfig({
     },
     {
       name: "mobile-chromium",
+      testIgnore: criticalSpec,
       use: {
         ...devices["iPhone 13"],
         browserName: "chromium",
       }
-    }
+    },
+    ...(!pagesBuild ? [
+      ["chromium", "Desktop Chrome"],
+      ["firefox", "Desktop Firefox"],
+      ["webkit", "Desktop Safari"]
+    ].map(([engine, device]) => ({
+      name: `desktop-${engine}-critical`,
+      testMatch: criticalSpec,
+      retries: 0,
+      use: { ...devices[device] }
+    })) : [])
   ]
 });
