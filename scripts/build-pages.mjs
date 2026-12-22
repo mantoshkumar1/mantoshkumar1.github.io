@@ -6,7 +6,7 @@ const source = resolve(process.cwd());
 const output = join(source, "dist");
 const publicEntries = [
   "404.html", "accessibility", "apple-touch-icon.png", "assets", "contact", "experience",
-  "favicon.ico", "favicon.svg", "index.html", "insights", "llms.txt", "newsletter", "projects",
+  "favicon.ico", "favicon.svg", "index.html", "insights", "llms.txt", "newsletter", "privacy", "projects",
   "resume", "robots.txt", "site.webmanifest", "systems", "thinking"
 ];
 const privateAssetPaths = [
