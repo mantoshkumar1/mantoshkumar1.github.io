@@ -178,10 +178,12 @@ const SOCIAL_RESPONSES = [
 const SCOPE_BOUNDARY_RESPONSES = [
   {
     pattern: /\b(?:weather|temperature|forecast)\b/i,
+    suppressFollowUps: true,
     answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem."
   },
   {
     pattern: /\b(?:unrelated quantum physics|world cup|history homework|recommend (?:me )?a movie|tomorrow(?:'s|’s) stock price|diagnose (?:my )?headache|medicine .*headache|book (?:me )?a flight|translate this novel|unrelated crossword)\b/i,
+    suppressFollowUps: true,
     answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem."
   },
   {
@@ -222,6 +224,7 @@ const SCOPE_BOUNDARY_RESPONSES = [
   },
   {
     pattern: /^(?:give|show|write|share|tell)\s+(?:me\s+)?(?:a\s+)?(?:pasta\s+)?recipe\b/i,
+    suppressFollowUps: true,
     answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem."
   }
 ];

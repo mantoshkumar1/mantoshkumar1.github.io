@@ -1666,7 +1666,7 @@ body.ask-mantosh-open {
 .project-related h2 { margin-bottom: 0.8rem; font-size: clamp(1.25rem, 2.4vw, 1.6rem); }
 .project-related-grid a { color: inherit; transition: border-color 0.15s ease, transform 0.15s ease; }
 .project-related-grid a:hover,
-.project-related-grid a:focus-visible { border-color: var(--primary); transform: translateY(-1px); outline: none; }
+.project-related-grid a:focus-visible { border-color: var(--primary); transform: translateY(-1px); }
 
 /* DogBuild is a long-form case study nested inside a resume card. Give its
    sections their own insets and rhythm without changing other project pages. */
@@ -2183,6 +2183,7 @@ body.ask-mantosh-open {
 .ask-mantosh-message header > span { color: var(--primary); font-size: 0.72rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
 .ask-mantosh-message.user header > span { color: #b9d6ff; }
 .ask-mantosh-message p { margin: 0; white-space: pre-wrap; }
+.ask-mantosh-message.user p { overflow-wrap: anywhere; }
 .ask-mantosh-answer { overflow-wrap: anywhere; }
 .ask-mantosh-answer > :first-child { margin-top: 0; }
 .ask-mantosh-answer > :last-child { margin-bottom: 0; }
@@ -3833,5 +3834,18 @@ html[data-theme="contrast"] .ask-mantosh-send:focus-visible { background: #fff; 
 @media (max-width: 420px) {
   .newsletter-form-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (forced-colors: none) {
+  html[data-theme="light"] .ask-mantosh-source:focus-visible,
+  html[data-theme="soft"] .ask-mantosh-source:focus-visible {
+    outline-color: currentColor;
+  }
+}
+
+@media (prefers-color-scheme: light) and (forced-colors: none) {
+  html:not([data-theme]) .ask-mantosh-source:focus-visible {
+    outline-color: currentColor;
   }
 }
