@@ -51,7 +51,7 @@ Visitors can export the visible conversation as a local text file. The export co
 
 Release gates check static generation, SEO, discoverability, internal links, accessibility semantics and preferences, documentation drift, content-lane inventory, Worker contract and security behaviors, and evaluation-result drift. The visitor-flow source declares 16 visitor journeys, accounting for 32 browser checks across the configured desktop and mobile Chromium projects, including the recruiter path, themes with Axe WCAG scans, forms, contact fallback, project-decision presentation, and Ask Mantosh session controls. Generated asset budgets guard page weight before publication.
 
-After GitHub Pages deploys, a revision-aware smoke check verifies the exact commit, homepage, published evaluation evidence, RSS feed, Ask Mantosh health, and deterministic newsletter navigation. Browser artifacts are retained for diagnosis. These checks do not claim a formal accessibility audit, cross-browser coverage, human visual approval, or production Core Web Vitals measurements.
+After GitHub Pages deploys, a revision-aware smoke check verifies the exact commit, homepage, published evaluation evidence, RSS feed, Ask Mantosh health, and deterministic newsletter navigation. Browser artifacts are retained for diagnosis. These checks do not claim a formal accessibility audit, human visual approval, or production Core Web Vitals measurements. The SEO audit runs three focused cases each on desktop Chromium, Firefox, and Linux WebKit; Pages retains Chromium coverage. The full suite does not run on Firefox or WebKit, and physical Apple Safari or device evidence is not established.
 
 ## Evaluation evidence
 
