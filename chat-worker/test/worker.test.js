@@ -6,6 +6,8 @@ import { AnalyticsService, MetadataService, RecommendationEngine, SearchRouter }
 import worker, { focusRetrievalForIntent, projectEvidenceLines } from "../src/index.js";
 import { audienceInstructions, buildPrompt, buildSystemPrompt, classifyQuestionIntent, conciseAchievementResponse, expandRetrievalQuery, isScopedWorkQuestion, isSubjectiveProfileQuestion, scoreRetrievalConfidence } from "../src/prompt/index.js";
 import { assessLexicalRelevance } from "../src/retrieval.js";
+import { applyCitationTarget } from "../src/prompt/citation-targets.js";
+import { fingerprint } from "../src/cache.js";
 
 const TEST_PROFILE_FACTS = [
   ["location", "Toronto, Canada"], ["time_zone", "America/Toronto"], ["citizenship", "Canadian"],
@@ -117,6 +119,91 @@ function request(body, options = {}) {
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body)
   });
 }
+
+test("targets only the unambiguous published skills document without changing evidence", () => {
+  const source = { path: "knowledge/experience/engineering-capabilities.md", url: "/experience/", title: "Skills", category: "experience" };
+  const chunk = { ...source, chunk_id: "skills-1", content: "Published skills" };
+  const input = { sources: [source], chunks: [chunk], confidence: "high" };
+  const original = structuredClone(input);
+  for (const url of ["/experience/", "https://mantoshkumar1.github.io/experience/"]) {
+    const candidate = { ...input, sources: [{ ...source, url }], chunks: [{ ...chunk, url }] };
+    const result = applyCitationTarget(candidate, "skills");
+    assert.deepEqual(result.sources, [{ ...source, url: "/experience/#capabilities" }]);
+    assert.deepEqual(result.chunks, [{ ...chunk, url: "/experience/#capabilities" }]);
+    assert.equal(result.confidence, "high");
+    assert.equal(candidate.sources[0].url, url);
+    assert.equal(candidate.chunks[0].url, url);
+    const prompt = buildPrompt({ question: "What are Mantosh's strongest technical skills?", retrieval: result });
+    assert.equal(prompt.sources[0].url, "/experience/#capabilities");
+    assert.match(prompt.input, /Source URL: \/experience\/#capabilities/);
+  }
+  for (const url of ["https://example.com/experience/", "https://user@mantoshkumar1.github.io/experience/", "/experience/?q=1", "/experience/#other", "/experience/%23capabilities", "/other/", "javascript:alert(1)"]) {
+    for (const candidate of [{ ...input, sources: [{ ...source, url }] }, { ...input, chunks: [{ ...chunk, url }] }]) {
+      assert.equal(applyCitationTarget(candidate, "skills"), candidate);
+    }
+  }
+  for (const candidate of [
+    { ...input, sources: [] }, { ...input, chunks: [] }, { ...input, sources: [source, source] },
+    { ...input, sources: [{ ...source, path: "other.md" }] },
+    { ...input, chunks: [chunk, { ...chunk, path: "other.md" }] }
+  ]) assert.equal(applyCitationTarget(candidate, "skills"), candidate);
+  assert.equal(applyCitationTarget(input, "fit"), input);
+  assert.equal(applyCitationTarget(input, "unknown"), input);
+  assert.deepEqual(input, original);
+  const trusted = [{ ...source, url: "/experience/#capabilities" }];
+  const formatted = formatSuccess({ output_text: "Read [skills](https://mantoshkumar1.github.io/experience/#invented)." }, trusted);
+  assert.match(formatted.answer, /\[skills\]\(\/experience\/#capabilities\)/);
+  for (const url of ["https://example.com/experience/#capabilities", "javascript:alert(1)"]) {
+    assert.throws(() => formatSuccess({ output_text: `Read [skills](${url}).` }, trusted), (error) => error.code === "invalid_model_response");
+  }
+  const unsupported = formatSuccess({ output_text: "I can't support that from Mantosh's published work. Ask me about his experience, projects, engineering approach, or fit for your problem." }, trusted);
+  assert.deepEqual(unsupported.sources, []);
+  const fallback = applyCitationTarget({ sources: [{ ...source, path: "other.md" }], chunks: [chunk] }, "skills");
+  assert.equal(fallback.sources[0].url, "/experience/");
+});
+
+test("returns the skills target consistently over JSON and SSE and misses the old policy cache", async () => {
+  const row = { chunk_id: "skills-1", content: "Published platform engineering skills.", title: "Engineering Capabilities and Technical Skills", slug: "engineering-capabilities", category: "experience", tags: "[]", related_topics: "[]", summary: "Published skills", path: "knowledge/experience/engineering-capabilities.md", url: "/experience/" };
+  const db = testDatabase();
+  const prepare = db.prepare.bind(db);
+  db.prepare = (sql) => sql.includes("FROM chunks c") ? { bind: () => ({ all: async () => ({ results: [row] }) }) } :
+    sql.includes("chunks_fts") ? { bind: () => ({ all: async () => ({ results: [{ chunk_id: row.chunk_id }] }) }) } : prepare(sql);
+  const bindings = { ...env, KNOWLEDGE_DB: db, KNOWLEDGE_INDEX: { query: async () => ({ matches: [{ score: 0.92, metadata: { chunk_id: row.chunk_id } }] }) },
+    AI: { run: async (model) => model.includes("bge-m3") ? { data: [[0.1, 0.2]] } : { response: "## Strongest documented capabilities\nPlatform engineering [skills](/experience/)." } } };
+  const question = "What are Mantosh's strongest technical skills?";
+  const oldKey = await fingerprint(`visitor-intent-v51-outside-nokia-evidence:v1:general:${question}`);
+  const previous = globalThis.caches;
+  const lookups = [];
+  globalThis.caches = { default: { match: async (req) => {
+    lookups.push(req.url);
+    return req.url.endsWith(oldKey) ? Response.json({ answer: "stale", success: true }) : undefined;
+  }, put: async () => {} } };
+  try {
+    const json = await worker.fetch(request({ question }), bindings);
+    assert.equal(json.status, 200);
+    const payload = await json.json();
+    assert.equal(payload.cache, "miss");
+    const responseLookups = lookups.filter((url) => url.includes("/response/"));
+    assert.equal(responseLookups.length, 1);
+    assert.ok(!responseLookups[0].endsWith(oldKey));
+    assert.equal(payload.sources[0].url, "/experience/#capabilities");
+    assert.match(payload.answer, /\/experience\/#capabilities/);
+    const stream = await worker.fetch(request({ question }, { headers: { Accept: "text/event-stream" } }), bindings);
+    assert.equal(stream.status, 200);
+    const events = (await stream.text()).trim().split("\n\n").map((frame) => {
+      const [type, data] = frame.split("\n");
+      return { type: type.slice(7), data: JSON.parse(data.slice(6)) };
+    });
+    assert.equal(events[0].type, "metadata");
+    assert.equal(events.at(-1).type, "done");
+    assert.equal(events[0].data.answer, payload.answer);
+    assert.deepEqual(events[0].data.sources, payload.sources);
+    assert.equal(events.filter((event) => event.type === "response.output_text.delta").map((event) => event.data.delta).join(""), payload.answer);
+  } finally {
+    if (previous === undefined) delete globalThis.caches;
+    else globalThis.caches = previous;
+  }
+});
 
 test("accepts POST / as the deployed Worker endpoint", async (t) => {
   const response = await worker.fetch(request({ question: "How did you build PhotoSahi?" }, { path: "/" }), env);
