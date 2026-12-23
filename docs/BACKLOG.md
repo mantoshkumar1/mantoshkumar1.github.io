@@ -121,13 +121,14 @@ fi
 
 ### Known constraint
 
-CODEOWNERS plus required review is the textbook answer and **does not work for
-a solo maintainer** — GitHub will not accept a self-approval. It only becomes a
-real gate if the agent commits under a separate identity (bot token or GitHub
-App) so the human is a genuine second party. Until then, layer 2 is the gate.
+The observed label-check fail/pass results do not establish an enforced merge
+gate. A separate agent identity alone does not prove independent review is
+enforced. Effective required-review and required-check enforcement, including
+a trusted source for the guard, remain to be verified. See [issue #134](https://github.com/mantoshkumar1/mantoshkumar1.github.io/issues/134).
 
-Worth deciding during implementation: is moving the agent to a bot identity
-worth the setup cost, or is the label gate sufficient?
+Identity and enforcement selection remain founder-owned implementation
+decisions. The observed results do not settle those choices.
+
 
 ### Acceptance criteria
 
