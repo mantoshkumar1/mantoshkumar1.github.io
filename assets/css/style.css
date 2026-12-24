@@ -3118,6 +3118,10 @@ main.project-shell > .container > .section-block {
     scrollbar-width: none;
   }
 
+  .navbar nav:not(.mobile-nav-expanded) > a {
+    display: none;
+  }
+
   .nav-wrap:not(.mobile-nav-ready) {
     height: auto;
     min-height: 62px;
@@ -3137,10 +3141,6 @@ main.project-shell > .container > .section-block {
     min-height: 44px;
     align-items: center;
     white-space: normal;
-  }
-
-  .navbar .mobile-nav-ready > nav:not(.mobile-nav-expanded) > a {
-    display: none;
   }
 
   .mobile-nav-toggle {
