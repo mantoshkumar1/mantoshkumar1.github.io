@@ -49,9 +49,9 @@ Visitors can export the visible conversation as a local text file. The export co
 
 ### Automated release confidence
 
-Release gates check static generation, SEO, discoverability, internal links, accessibility semantics and preferences, documentation drift, content-lane inventory, Worker contract and security behaviors, and evaluation-result drift. The suite runs 22 browser checks across 11 visitor journeys in desktop and mobile Chromium, including the recruiter path, themes with Axe WCAG scans, forms, contact fallback, project-decision presentation, and Ask Mantosh session controls. Generated asset budgets guard page weight before publication.
+Release gates check static generation, SEO, discoverability, internal links, accessibility semantics and preferences, documentation drift, content-lane inventory, Worker contract and security behaviors, and evaluation-result drift. The visitor-flow source declares 16 visitor journeys, accounting for 32 browser checks across the configured desktop and mobile Chromium projects, including the recruiter path, themes with Axe WCAG scans, forms, contact fallback, project-decision presentation, and Ask Mantosh session controls. Generated asset budgets guard page weight before publication.
 
-After GitHub Pages deploys, a revision-aware smoke check verifies the exact commit, homepage, published evaluation evidence, RSS feed, Ask Mantosh health, and deterministic newsletter navigation. Browser artifacts are retained for diagnosis. These checks do not claim a formal accessibility audit, cross-browser coverage, human visual approval, or production Core Web Vitals measurements.
+After GitHub Pages deploys, a revision-aware smoke check verifies the exact commit, homepage, published evaluation evidence, RSS feed, Ask Mantosh health, and deterministic newsletter navigation. Browser artifacts are retained for diagnosis. These checks do not claim a formal accessibility audit, human visual approval, or production Core Web Vitals measurements. The SEO audit runs three focused cases each on desktop Chromium, Firefox, and Linux WebKit; Pages retains Chromium coverage. The full suite does not run on Firefox or WebKit, and physical Apple Safari or device evidence is not established.
 
 ## Evaluation evidence
 
@@ -65,7 +65,7 @@ After GitHub Pages deploys, a revision-aware smoke check verifies the exact comm
 
 - SEO-configured public pages and structured discoverability files.
 - A reviewed public Ask Mantosh knowledge corpus, including this source.
-- Seventy Worker tests covering contracts, deterministic social and achievement routing, confidence-based lexical relevance gating, privacy-safe aggregate telemetry, quotas, OIDC, retrieval, prompting, audience-presentation isolation, citation repair, subjective questions, explicit achievement gating, and failure paths, plus twenty desktop/mobile browser checks.
+- The [Technical SEO audit job](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/50210272112/job/154852769669) for main commit `9a7543d59956d446d01adabec4b95a1d08a053c3` on 2026-12-18 recorded 94 Worker tests covering contracts, deterministic social and achievement routing, confidence-based lexical relevance gating, privacy-safe aggregate telemetry, quotas, OIDC, retrieval, prompting, audience-presentation isolation, citation repair, subjective questions, explicit achievement gating, and failure paths; 72 aggregate browser checks passed at 02:35:55 UTC. These counts describe that run, not a guarantee for future runs.
 - A committed offline evaluation result that currently records 554 of 554 cases and 9,734 of 9,734 objective assertions passing.
 
 ## Current limits

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy and Data Use | Mantosh Kumar</title>
+    <meta name="description" content="How this website handles page analytics, newsletter subscriptions, Ask Mantosh questions, and browser storage, with clear limits on retention claims." />
+    <script src="../assets/js/theme-init.js?v=20260713-1"></script>
+    <link rel="stylesheet" href="../assets/css/style.css?v=20260924-1" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+    <header class="navbar">
+      <div class="container nav-wrap">
+        <a class="logo" href="../" aria-label="Mantosh Kumar — Home" title="Go to homepage">Mantosh Kumar</a>
+        <nav aria-label="Primary navigation">
+          <a href="../">Home</a>
+          <a href="../projects/">Projects</a>
+          <a href="../insights/">Insights</a>
+          <a href="../experience/">Experience</a>
+          <a href="../resume/">Resume</a>
+          <a href="./" aria-current="page">Privacy</a>
+          <a class="nav-cta" href="../contact/">Discuss a role</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="page-shell" id="main-content" tabindex="-1">
+      <div class="container">
+        <article class="resume-card case-study">
+          <header class="resume-header">
+            <p class="eyebrow">Privacy</p>
+            <h1>Privacy and data use</h1>
+            <p>How this website handles page analytics, newsletter subscriptions, Ask Mantosh questions, and browser storage.</p>
+          </header>
+
+          <section class="resume-section">
+            <h2>Page analytics</h2>
+            <p>The site loads Plausible Analytics after the page finishes loading to measure visits. A separate referral script recognizes links from a small set of AI assistants, including ChatGPT and Claude. When an analytics callback is available, that script passes the matched source name; its own event payload does not contain the full referring address.</p>
+          </section>
+
+          <section class="resume-section">
+            <h2>Newsletter subscriptions</h2>
+            <p>Submitting the newsletter form sends your email address directly from your browser to Buttondown and opens its subscription flow. This website's form does not verify confirmation, email delivery, or unsubscribe completion. Buttondown's account settings and retention practices have not been independently verified for this page.</p>
+          </section>
+
+          <section class="resume-section">
+            <h2>Questions sent to Ask Mantosh</h2>
+            <p>Submitting a question sends it and a conversation identifier to the Cloudflare-hosted Ask Mantosh service. Depending on the request, recent conversation text and relevant published portfolio material may be used to search for evidence and generate an answer with Cloudflare Workers AI. Avoid sharing private, confidential, or sensitive information.</p>
+            <p>When its conversation database is configured, the service can record questions, answers, and source labels for conversation continuity. A reply does not confirm that a background conversation write succeeded. The published configuration uses a 24-hour session expiry renewed on each recorded turn, with expired sessions cleaned up during later database reads. This is a code default, not a verified live retention period or a guarantee that every copy is deleted on that schedule.</p>
+            <p>Abuse controls use a hash derived from the request's IP address and browser user-agent as a rate-limiting key. Usage counters record hashed dimensions or fixed outcome categories; error and retry paths also produce diagnostic logs. These controls do not establish anonymity or Cloudflare's own retention behavior.</p>
+            <p>The published implementation checks chat requests for per-client abuse and uses separate shared per-minute and daily allowances for the main search and AI path. Replies that return early, such as navigation or cached answers, bypass those shared allowances but still pass the per-client check. A request can be rejected when a limit is reached or a safety guard is unavailable; its response may include retry guidance. Live settings and availability have not been verified for this page.</p>
+          </section>
+
+          <section class="resume-section">
+            <h2>Storage in your browser</h2>
+            <p>Your appearance choice is saved in local storage. Ask Mantosh also saves a local conversation copy in session storage so it can restore recent messages in the same tab. Minimize keeps the conversation available.</p>
+            <p>Close and clear resets the visible conversation and attempts to remove its saved browser copy after confirmation. It does not send a server-deletion request or erase information already received by a third party. Your browser's site-data controls can remove locally stored data.</p>
+          </section>
+
+          <section class="resume-section">
+            <h2>Third-party services and limits</h2>
+            <p>GitHub Pages hosts this website. Plausible, Buttondown, and Cloudflare process the data described above. Richer answer formatting may also load browser libraries from jsDelivr.</p>
+            <p>This description follows the published implementation. Provider-side processing, cookies, backups, log retention, and deployed account settings are not independently verified here. No provider-wide deletion, tracking, or AI-training guarantee is made.</p>
+          </section>
+
+          <section class="resume-section">
+            <h2>Questions about data use?</h2>
+            <p><a href="../contact/">Contact Mantosh</a> with the page or feature your question concerns.</p>
+          </section>
+        </article>
+      </div>
+    </main>
+    <script src="/assets/js/ask-mantosh-widget.js?v=20260716-17"></script>
+  </body>
+</html>

@@ -13,6 +13,7 @@ const STATIC_DESTINATIONS = [
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|browse|see)\s+)?(?:(?:all|the|his|mantosh(?:'s|’s))\s+)?projects(?:\s+(?:page|list|index))?[?.!]*$/i, label: "Projects", url: "/projects/", type: "projects" },
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|browse|read|see)\s+)?(?:(?:all|the|his|mantosh(?:'s|’s))\s+)?(?:insights|articles|engineering (?:writing|notes))(?:\s+(?:page|list|index))?[?.!]*$/i, label: "Insights", url: "/insights/", type: "insights" },
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|join)\s+)?(?:(?:the|his|mantosh(?:'s|’s))\s+)?newsletter(?:\s+page)?[?.!]*$|^(?:subscribe|how (?:can|do) i subscribe|where (?:can|do) i subscribe|subscribe me|i want to subscribe)(?:\s+to)?(?:\s+(?:the|his|mantosh(?:'s|’s)))?(?:\s+newsletter)?[?.!]*$/i, label: "Newsletter", url: "/newsletter/", type: "newsletter" },
+  { pattern: /^(?:(?:show(?: me)?|open|go to|view|read)\s+)?(?:(?:the|site|website)\s+)?privacy(?:\s+(?:page|policy|notice))?[?.!]*$/i, label: "Privacy", url: "/privacy/", type: "privacy" },
   { pattern: /^(?:(?:show(?: me)?|open|go to|view|take me to|read)\s+)?(?:(?:the|site|website)\s+)?accessibility(?:\s+(?:page|statement|information))?[?.!]*$|^(?:is (?:the|this) (?:site|website) accessible|what accessibility (?:features|support) (?:does|do) (?:the|this) (?:site|website) (?:have|offer))[?.!]*$/i, label: "Accessibility", url: "/accessibility/", type: "accessibility" }
 ];
 
@@ -177,10 +178,12 @@ const SOCIAL_RESPONSES = [
 const SCOPE_BOUNDARY_RESPONSES = [
   {
     pattern: /\b(?:weather|temperature|forecast)\b/i,
+    suppressFollowUps: true,
     answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem."
   },
   {
     pattern: /\b(?:unrelated quantum physics|world cup|history homework|recommend (?:me )?a movie|tomorrow(?:'s|’s) stock price|diagnose (?:my )?headache|medicine .*headache|book (?:me )?a flight|translate this novel|unrelated crossword)\b/i,
+    suppressFollowUps: true,
     answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem."
   },
   {
@@ -221,6 +224,7 @@ const SCOPE_BOUNDARY_RESPONSES = [
   },
   {
     pattern: /^(?:give|show|write|share|tell)\s+(?:me\s+)?(?:a\s+)?(?:pasta\s+)?recipe\b/i,
+    suppressFollowUps: true,
     answer: "I’m focused on Mantosh’s published engineering work. Ask about his experience, projects, decisions, or fit for an engineering problem."
   }
 ];

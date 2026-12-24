@@ -4,14 +4,16 @@ The site uses layered checks because no single test can protect content, navigat
 
 ## Before deployment
 
-Every pull request runs the deterministic static audits, the Worker test suite, the Ask Mantosh evaluation, and Playwright browser checks. The current Worker-test floor is 93, recorded in [`.test-count`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/.test-count) and enforced by [`scripts/audit-test-floor.mjs`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/scripts/audit-test-floor.mjs). In the hosted PR #126 merge-check run on 2026-10-27, the raw logs recorded 93/93 Worker tests passed, 554/554 Ask Mantosh evaluation cases and 9,734/9,734 assertions passed, and 62/62 browser checks passed across the configured desktop Chromium and mobile Chromium projects. The 62 is the aggregate from that dated run; no fixed per-project or visitor-journey count is implied. See the [raw floor job log](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/40558194878/job/122379812354), [raw audit job log](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/40558194877/job/122379813314), and [`playwright.config.mjs`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/playwright.config.mjs).
+Every pull request runs the deterministic static audits, the Worker test suite, the Ask Mantosh evaluation, and Playwright browser checks. The current Worker-test floor is 94, recorded in [`.test-count`](../.test-count) and enforced by [`scripts/audit-test-floor.mjs`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/scripts/audit-test-floor.mjs). In the hosted PR #126 merge-check run on 2026-10-27, the raw logs recorded 93/93 Worker tests passed, 554/554 Ask Mantosh evaluation cases and 9,734/9,734 assertions passed, and 62/62 browser checks passed across the configured desktop Chromium and mobile Chromium projects. The 62 is the aggregate from that dated run; no fixed per-project or visitor-journey count is implied. See the [raw floor job log](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/40558194878/job/122379812354), [raw audit job log](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/40558194877/job/122379813314), and [`playwright.config.mjs`](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/33017cbae70ab527402c4127d26f14a6d112c619/playwright.config.mjs).
+
+The full desktop and mobile Chromium suite remains in place. The Technical SEO audit also runs three focused cases on desktop Chromium, Firefox and WebKit: recruiter resources, responsive navigation and appearance persistence, and Ask Mantosh with an intercepted fixture. These projects have zero retries. The Pages build runs the existing Chromium suite because it installs Chromium only. Playwright’s Linux WebKit is not Apple Safari; physical-device evidence remains in [REAL_DEVICE_REVIEW.md](./REAL_DEVICE_REVIEW.md).
 
 The browser checks cover:
 
 - the main recruiter path from home through experience, projects, résumé, and contact;
-- whole-card project and Insight navigation, plus the guiding question, evidence, capability, reflection, and connected-reading structure on all six project case studies;
+- whole-card project and Insight navigation, plus the guiding question, evidence, capability, reflection, and connected-reading structure on all seven project case studies;
 - all five appearance choices, horizontal overflow, header clearance, and visible primary actions;
-- automated WCAG 2 A/AA checks with Axe on the five critical pages and every explicit theme;
+- automated WCAG 2 A/AA checks with Axe on the six critical pages and every explicit theme;
 - newsletter form validation, résumé resources, and copy-email fallback;
 - Ask Mantosh first-message submission without onboarding gates, balanced intent-aware response rendering, randomized portfolio prompts, page-aware project prompts, related reading, persistent next-question nudges, restored clickable follow-ups, grounded-source labels, minimize-and-resume history, text export, and deliberate close-and-clear behavior using a controlled response fixture.
 
@@ -33,7 +35,7 @@ The smoke check retries briefly to accommodate GitHub Pages propagation. A faile
 
 ## Deliberate limits
 
-- Chromium covers the automated desktop and mobile paths; Safari and Firefox remain manual spot checks.
+- Chromium covers the full automated desktop and mobile paths; Firefox and Linux WebKit cover the focused subset in the SEO audit. Safari and physical devices remain manual spot checks.
 - Axe catches many machine-detectable barriers but is not a formal accessibility conformance audit.
 - The Buttondown subscription is validated up to the browser hand-off; CI does not create real subscribers.
 - The production smoke test checks availability and deterministic integration, not live AI retrieval quality or quota-bearing generation.

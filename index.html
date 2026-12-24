@@ -39,6 +39,9 @@
         analytics.defer = true;
         analytics.dataset.domain = "mantoshkumar1.github.io";
         analytics.src = "https://plausible.io/js/script.js";
+        analytics.addEventListener("load", () => {
+          window.dispatchEvent(new Event("plausible-ready"));
+        }, { once: true });
         document.head.append(analytics);
       }, { once: true });
     </script>
@@ -276,6 +279,7 @@
           <a href="contact/">Discuss a role</a>
           <a href="https://www.linkedin.com/in/mantoshk/" target="_blank" rel="noreferrer">LinkedIn</a>
           <a href="https://github.com/mantoshkumar1" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="privacy/">Privacy</a>
           <a href="accessibility/">Accessibility</a>
         </div>
       </div>
