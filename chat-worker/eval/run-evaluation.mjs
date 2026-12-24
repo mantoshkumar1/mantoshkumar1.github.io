@@ -84,7 +84,8 @@ async function evaluateCase(entry) {
   const expected = entry.expected;
   const expectedSlugs = entry.sourceKey ? [entry.sourceKey] : [];
   const actualSlugs = Array.isArray(payload.sources) ? payload.sources.map((item) => item.slug) : [];
-  const allowedUrls = new Set(source?.row.url ? [source.row.url] : []);
+  const citationUrl = entry.id === "grounded-skills" ? expected.citationUrl : source?.row.url;
+  const allowedUrls = new Set(citationUrl ? [citationUrl] : []);
   const urls = markdownUrls(payload.answer || "");
 
   check("HTTP 200", response.status === 200, `received ${response.status}`);
@@ -126,12 +127,12 @@ async function evaluateCase(entry) {
     check("one retrieval embedding", calls.embeddings === 1, `received ${calls.embeddings}`);
     check("no generation", calls.generation === 0, `received ${calls.generation}`);
     check("readable Markdown", /^##\s+/m.test(payload.answer || ""));
-    check("canonical citation", urls.includes(source.row.url), `missing ${source.row.url}`);
+    check("canonical citation", urls.includes(citationUrl), `missing ${citationUrl}`);
   } else if (expected.kind === "grounded") {
     check("one retrieval embedding", calls.embeddings === 1, `received ${calls.embeddings}`);
     check("one generation", calls.generation === 1, `received ${calls.generation}`);
     check("readable Markdown", /^##\s+/m.test(payload.answer || ""));
-    check("canonical citation", urls.includes(source.row.url), `missing ${source.row.url}`);
+    check("canonical citation", urls.includes(citationUrl), `missing ${citationUrl}`);
   } else {
     failures.push(`unknown expected kind: ${expected.kind}`);
   }

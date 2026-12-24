@@ -391,6 +391,39 @@ async function submitAskFixture(page, question) {
   await page.getByRole("button", { name: "Send message" }).click();
 }
 
+test("skills grounding opens the published capabilities section", async ({ page, context }) => {
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === "http://127.0.0.1:4173") await route.continue();
+    else await route.abort();
+  });
+  await page.route("https://ask-mantosh.mantoshk234.workers.dev/**", (route) => fulfillAskFixture(route, {
+    answer: "## Strongest documented capabilities\nPlatform engineering.",
+    sources: [{ title: "Engineering Capabilities and Technical Skills", label: "Experience: Engineering Capabilities and Technical Skills", category: "experience", url: "/experience/#capabilities" }],
+    success: true, confidence: "high"
+  }, true));
+  await page.goto("/");
+  await openAskFixture(page);
+  await submitAskFixture(page, "What are Mantosh's strongest technical skills?");
+  const answer = page.locator(".ask-mantosh-message.assistant");
+  await expect(answer.getByRole("heading", { name: "Grounded in" })).toBeVisible();
+  const link = answer.locator(".ask-mantosh-source");
+  await expect(link).toHaveAttribute("href", new URL("/experience/#capabilities", page.url()).href);
+  const [destination] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+  const expectedUrl = new URL("/experience/#capabilities", page.url()).href;
+  const verifyLanding = async () => {
+    await expect(destination).toHaveURL(expectedUrl);
+    const target = destination.locator("#capabilities");
+    await expect(target).toHaveCount(1);
+    await expect(target).toBeVisible();
+    await expect(target).toBeInViewport();
+  };
+  await verifyLanding();
+  await destination.locator("#capabilities").evaluate((element) => { element.id = "removed-capabilities"; });
+  await expect(verifyLanding()).rejects.toThrow();
+  await destination.close();
+});
+
 async function latestStoredAssistant(page) {
   return page.evaluate((key) => JSON.parse(sessionStorage.getItem(key))?.messages.filter((message) => message.role === "assistant").at(-1), restoredConversationKey);
 }

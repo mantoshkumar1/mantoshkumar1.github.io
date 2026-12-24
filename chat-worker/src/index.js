@@ -1,5 +1,6 @@
 // Worker release verification: founder merge -> GitHub Actions -> production smoke checks.
 import { fingerprint, isCacheableQuestion, knowledgeVersion, readCachedJson, writeCachedJson } from "./cache.js";
+import { applyCitationTarget } from "./prompt/citation-targets.js";
 import { loadConfig } from "./config.js";
 import { assertAllowedOrigin, corsHeaders } from "./cors.js";
 import { toAppError } from "./errors.js";
@@ -12,7 +13,7 @@ import { enforceRateLimit } from "./rate-limit.js";
 import { assessLexicalRelevance, retrieveKnowledge, searchLexicalKnowledge } from "./retrieval.js";
 import { parseChatRequest } from "./validation.js";
 
-const ANSWER_POLICY_VERSION = "visitor-intent-v51-outside-nokia-evidence";
+const ANSWER_POLICY_VERSION = "visitor-intent-v52-skills-citation-target";
 const RETRYABLE_MODEL_OUTPUT_CODES = new Set(["workers_ai_invalid_response", "empty_model_response", "invalid_model_response", "uncited_model_response"]);
 
 async function generateVerifiedResponse({ env, config, prompt, formatOptions }) {
@@ -288,7 +289,8 @@ export default {
       const intent = classifyQuestionIntent(question);
       const retrieved = await retrieveKnowledge(retrievalQuery, env, config,
         retrievalQuery === baseRetrievalQuery ? { lexicalMatches } : undefined);
-      const retrieval = await focusRetrievalForIntent(retrieved, intent, env, config, question);
+      const focused = await focusRetrievalForIntent(retrieved, intent, env, config, question);
+      const retrieval = applyCitationTarget(focused, intent);
       const recommendationEngine = new RecommendationEngine(metadataService, config);
       const recommendations = await recommendationEngine.recommend({ sources: retrieval.sources });
       const previousQuestions = conversation.messages.filter((message) => message.role === "user").map((message) => message.content);
