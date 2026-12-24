@@ -79,11 +79,12 @@ async function clickWithFailureSample(locator, testInfo) {
     ]);
     if (waitResult.kind === "settled") break;
     if (!await capture("during-click", settlement)) break;
+    if (!settled && timeline.samples.length >= timeline.sampleLimit) {
+      timeline.omissions.push("sample limit reached before click settlement");
+      break;
+    }
   }
   const outcome = await settlement;
-  if (!settled && timeline.samples.length >= timeline.sampleLimit) {
-    timeline.omissions.push("sample limit reached before click settlement");
-  }
   timeline.clickOutcome = outcome.ok ? "fulfilled" : "rejected";
   if (!outcome.ok) {
     timeline.clickError = String(outcome.error?.message ?? outcome.error).slice(0, 240);
