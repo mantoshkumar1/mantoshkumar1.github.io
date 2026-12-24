@@ -3122,6 +3122,27 @@ main.project-shell > .container > .section-block {
     display: none;
   }
 
+  .nav-wrap:not(.mobile-nav-ready) {
+    height: auto;
+    min-height: 62px;
+    flex-wrap: wrap;
+    padding-block: .5rem;
+  }
+
+  .navbar nav:not(.mobile-nav-enhanced) {
+    flex: 1 1 100%;
+    max-width: none;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .navbar nav:not(.mobile-nav-enhanced) > a {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    white-space: normal;
+  }
+
   .mobile-nav-toggle {
     display: inline-flex;
     min-height: 44px;
