@@ -9,7 +9,7 @@ const DEFAULT_CONFIG = resolve(process.env.SEO_CONFIG || join(process.cwd(), "se
 const IMAGE_LIMIT = 180 * 1024;
 const AGGREGATE_LIMIT = 1024 * 1024;
 const AGGREGATE_RESERVE = 12 * 1024;
-const JPEG_QUALITIES = [30, 26, 22, 18];
+const JPEG_QUALITIES = [30, 26, 22, 18, 16];
 const FONT_STACK = "Arial, Helvetica, sans-serif";
 
 function escapeHtml(value) {
