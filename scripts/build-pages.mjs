@@ -1,6 +1,7 @@
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { generateSeo } from "./generate-seo.mjs";
+import { generateSocialCards } from "./generate-social-cards.mjs";
 
 const source = resolve(process.cwd());
 const output = join(source, "dist");
@@ -23,7 +24,8 @@ for (const entry of publicEntries) {
   await cp(join(source, entry), join(output, entry), { recursive: true });
 }
 for (const path of privateAssetPaths) await rm(join(output, path), { recursive: true, force: true });
-await generateSeo(output, join(source, "seo.config.json"));
+const socialImages = await generateSocialCards(output, join(source, "seo.config.json"));
+await generateSeo(output, join(source, "seo.config.json"), { socialImages });
 await writeFile(join(output, ".nojekyll"), "");
 await writeFile(join(output, "deployment.json"), `${JSON.stringify({ revision: process.env.GITHUB_SHA || process.env.DEPLOYMENT_REVISION || "local" }, null, 2)}\n`);
 console.log("Built static GitHub Pages artifact in dist/.");
