@@ -8,8 +8,8 @@ const DEFAULT_ROOT = resolve(process.env.SITE_ROOT || join(process.cwd(), "dist"
 const DEFAULT_CONFIG = resolve(process.env.SEO_CONFIG || join(process.cwd(), "seo.config.json"));
 const IMAGE_LIMIT = 180 * 1024;
 const AGGREGATE_LIMIT = 1024 * 1024;
-const AGGREGATE_RESERVE = 12 * 1024;
-const JPEG_QUALITIES = [30, 26, 22, 18, 16];
+const AGGREGATE_RESERVE = 4 * 1024;
+const JPEG_QUALITIES = [30, 26, 22, 18, 16, 14];
 const FONT_STACK = "Arial, Helvetica, sans-serif";
 
 function escapeHtml(value) {
