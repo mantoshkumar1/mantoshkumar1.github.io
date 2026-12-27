@@ -49,18 +49,30 @@ if [[ "$mode" == install ]]; then
   npm ci
 fi
 
-# Check the installed package before invoking its CLI. Never use npx to fetch
+# Check all three installed Playwright packages before invoking its CLI. Never use npx to fetch
 # a different Playwright version or silently fall back to a system browser.
 node --input-type=module <<'NODE'
 import { readFileSync } from 'node:fs';
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
-const expected = lock.packages?.['node_modules/@playwright/test']?.version;
-if (!expected) throw new Error('No @playwright/test version in package-lock.json');
-const actual = JSON.parse(readFileSync('node_modules/@playwright/test/package.json', 'utf8')).version;
-if (actual !== expected) {
-  throw new Error(`Playwright mismatch: locked ${expected}, installed ${actual}`);
+for (const name of ['@playwright/test', 'playwright', 'playwright-core']) {
+  const path = 'node_modules/' + name;
+  const expected = lock.packages?.[path]?.version;
+  if (!expected) throw new Error('No ' + name + ' version in package-lock.json');
+
+  let actual;
+  try {
+    actual = JSON.parse(readFileSync(path + '/package.json', 'utf8')).version;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    console.error('Missing installed ' + name + '. Run bash scripts/setup-browser-env.sh --install in an authorized checkout first.');
+    process.exit(1);
+  }
+  if (actual !== expected) {
+    console.error('Playwright mismatch (' + name + '): locked ' + expected + ', installed ' + actual + '. Run --install to restore locked dependencies.');
+    process.exit(1);
+  }
+  console.log(name + ': ' + actual + ' (matches lockfile)');
 }
-console.log(`Playwright: ${actual} (matches lockfile)`);
 NODE
 
 if [[ "$mode" == install ]]; then

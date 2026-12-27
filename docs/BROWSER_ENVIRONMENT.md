@@ -12,11 +12,11 @@ bash scripts/setup-browser-env.sh --check
 
 For a fresh Linux environment that explicitly permits OS package installation, the provisioning command can include `--with-deps`. That option invokes Playwright's system dependency installer and may require administrator privileges. Do not use it to work around a runner's permissions.
 
-The installer uses `npm ci` and the checkout's own Playwright executable. Playwright reuses its normal browser cache, including an existing runner-provided `PLAYWRIGHT_BROWSERS_PATH`. Package and browser downloads require the environment's authorized registry and CDN access. Keep dependency and browser caches scoped to compatible lockfile, OS and architecture versions; never copy them from untrusted sources. The script does not configure provider accounts, secrets, workflows or worker schedules.
+The installer uses `npm ci` (which replaces `node_modules`) and the checkout's own Playwright executable. Playwright reuses its normal browser cache, including an existing runner-provided `PLAYWRIGHT_BROWSERS_PATH`. Playwright may remove browser builds it considers unused during installation, so use a cache isolated by worker or compatible checkout when other jobs could still need older builds. Package and browser downloads require the environment's authorized registry and CDN access. Keep dependency and browser caches scoped to compatible lockfile, OS and architecture versions; never copy them from untrusted sources. The script does not configure provider accounts, secrets, workflows or worker schedules.
 
 Use the install command as the setup hook wherever a worker already has an authorized persistent checkout or environment setup hook. If the worker has only remote GitHub access or lacks package/CDN access, the script cannot provision that worker remotely. Report the specific missing capability; do not repeatedly probe or bypass it.
 
-A successful check means the locked Playwright package is installed and Chromium, Firefox and WebKit can each open an in-memory page headlessly. Failure returns a nonzero exit code and prints the affected engine or prerequisite. Retain the output with the exact checkout and environment identity.
+A successful check means the installed `@playwright/test`, `playwright`, and `playwright-core` versions match their lockfile entries and Chromium, Firefox and WebKit can each open an in-memory page headlessly. Failure returns a nonzero exit code and prints the affected engine or prerequisite. Retain the output with the exact checkout and environment identity.
 
 For the actual website test suite, continue to use the existing commands:
 
