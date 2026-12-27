@@ -93,9 +93,8 @@ function cardHtml(site, entry) {
     "<style>" +
     "*{box-sizing:border-box}html,body{margin:0;width:1200px;height:630px;overflow:hidden}" +
     "body{font-family:" + FONT_STACK + ";background:#09121e;color:#f5f8fc}" +
-    ".card{position:relative;width:1200px;height:630px;padding:58px 76px 48px;background:linear-gradient(135deg,#0a1422 0%,#101c2a 62%,#0c1723 100%);overflow:hidden}" +
+    ".card{position:relative;width:1200px;height:630px;padding:58px 76px 48px;background:#0c1723;overflow:hidden}" +
     ".accent{position:absolute;left:0;top:0;width:10px;height:630px;background:#6fd5c5}" +
-    ".orb{position:absolute;right:-132px;top:-180px;width:520px;height:520px;border:1px solid rgba(111,213,197,.18);border-radius:50%;box-shadow:0 0 0 52px rgba(111,213,197,.035),0 0 0 104px rgba(111,213,197,.025)}" +
     ".brand{position:relative;display:flex;align-items:center;gap:14px;color:#dce6ed;font-size:21px;letter-spacing:.02em}" +
     ".brand-name{font-weight:700;color:#fff}.brand-divider{width:1px;height:22px;background:#536474}.brand-kind{font-size:14px;letter-spacing:.13em;text-transform:uppercase;color:#a9bac6}" +
     ".content{position:relative;margin-top:76px;max-width:1030px}" +
@@ -104,7 +103,7 @@ function cardHtml(site, entry) {
     ".title{width:1030px;height:252px;max-height:252px;margin:0;color:#f5f8fc;font-size:70px;font-weight:700;line-height:1.12;letter-spacing:-.035em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}" +
     ".footer{position:absolute;left:76px;right:76px;bottom:45px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(205,220,232,.2);padding-top:18px;color:#a9bac6;font-size:17px;letter-spacing:.025em}" +
     ".footer .name{color:#dce6ed;font-weight:600}" +
-    "</style></head><body><main class=\"card\"><div class=\"accent\"></div><div class=\"orb\"></div>" +
+    "</style></head><body><main class=\"card\"><div class=\"accent\"></div>" +
     "<header class=\"brand\"><span class=\"brand-name\">" + escapeHtml(site.author) + "</span><span class=\"brand-divider\"></span><span class=\"brand-kind\">Engineering portfolio</span></header>" +
     "<section class=\"content\"><div class=\"label\"><span class=\"dot\"></span>" + escapeHtml(label) + "</div>" +
     "<h1 class=\"title\" data-social-title>" + escapeHtml(title) + "</h1></section>" +
