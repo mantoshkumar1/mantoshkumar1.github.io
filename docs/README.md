@@ -10,7 +10,7 @@ Use documents in this order when statements overlap:
 6. [`LINKEDIN_CONTENT_AUDIT.md`](LINKEDIN_CONTENT_AUDIT.md) records reviewed LinkedIn posts and publication decisions.
 7. [`ai-discoverability.md`](ai-discoverability.md) explains crawler, structured-data, sitemap, submission, and AI-referral practices.
 8. [`../VISION.md`](../VISION.md) describes durable product intent rather than deployed state.
-9. [`RELEASE_CONFIDENCE.md`](RELEASE_CONFIDENCE.md) explains browser journeys, accessibility checks, performance budgets, post-deploy smoke tests, and their limits.
+9. [`RELEASE_CONFIDENCE.md`](RELEASE_CONFIDENCE.md) explains browser journeys, accessibility checks, performance budgets, post-deploy smoke tests, and their limits. See [`BROWSER_ENVIRONMENT.md`](BROWSER_ENVIRONMENT.md) for shared local browser provisioning and verification.
 10. [`REAL_DEVICE_REVIEW.md`](REAL_DEVICE_REVIEW.md) provides a focused manual checklist for release-sensitive physical-device and browser checks.
 11. [`BACKLOG.md`](BACKLOG.md) records planned work that is not yet built. Nothing in it is published or claimed; an item leaves only when working evidence exists.
 
