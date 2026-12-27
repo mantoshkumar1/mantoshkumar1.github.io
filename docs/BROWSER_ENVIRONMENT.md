@@ -25,3 +25,7 @@ npm run verify:browser
 ```
 
 The setup check is not website test evidence, physical Safari/device evidence, or a replacement for the existing CI, protected tests, independent review or release requirements described in [release confidence](RELEASE_CONFIDENCE.md).
+
+## Regression tests
+
+Run `node --test tests/browser-setup.test.mjs` to exercise the real setup script against isolated local command and browser fixtures. The tests need Node.js and Bash but no browser downloads or installed Playwright packages. They cover successful checks, installation ordering, version mismatches, missing dependencies, and failure propagation. Technical SEO CI runs this suite and separately runs `--check` against the actual installed browsers before the existing website browser suite. Fixture results do not establish real browser launch capability.
