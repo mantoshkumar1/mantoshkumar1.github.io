@@ -29,7 +29,7 @@ Last verified Worker deployment: GitHub's latest recorded release as of 2026-12-
 
 ## Proposed social preview implementation (draft branch only)
 
-The candidate branch `feat/49-social-preview-cards-r891`, based on main `6a8835a0446fffdefb8725780029abc8aacd023b`, adds deterministic 1200×630 cards generated from public project and Insight metadata. It requires the already installed Playwright Chromium browser, does not download browsers or fetch external resources, and leaves utility-page fallback metadata in place. Generated images are checked against the existing per-image and aggregate budgets.
+The candidate branch `feat/49-social-preview-cards-r891`, integrated with main `15d727520ff8f31f8e034f72770eb61a9da1f41c`, adds deterministic 1200×630 cards generated from public project and Insight metadata. It requires the already installed Playwright Chromium browser, does not download browsers or fetch external resources, and leaves utility-page fallback metadata in place. Generated images are checked against the existing per-image and aggregate budgets; JPEG quality steps down deterministically only as needed to leave a 12 KiB safety margin under the whole-site budget.
 
 This is branch-scope documentation, not a production-state claim. It does not establish passing CI, the separate human protected-path review, a merge, or deployment.
 

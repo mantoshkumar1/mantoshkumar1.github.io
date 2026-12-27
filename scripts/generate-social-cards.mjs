@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
@@ -8,6 +8,8 @@ const DEFAULT_ROOT = resolve(process.env.SITE_ROOT || join(process.cwd(), "dist"
 const DEFAULT_CONFIG = resolve(process.env.SEO_CONFIG || join(process.cwd(), "seo.config.json"));
 const IMAGE_LIMIT = 180 * 1024;
 const AGGREGATE_LIMIT = 1024 * 1024;
+const AGGREGATE_RESERVE = 12 * 1024;
+const JPEG_QUALITIES = [48, 42, 36, 32];
 const FONT_STACK = "Arial, Helvetica, sans-serif";
 
 function escapeHtml(value) {
@@ -110,7 +112,7 @@ function cardHtml(site, entry) {
     "</main></body></html>";
 }
 
-export async function renderSocialCard(page, site, entry) {
+export async function renderSocialCard(page, site, entry, quality = 36) {
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.setContent(cardHtml(site, entry), { waitUntil: "load" });
   const fit = await page.evaluate(() => {
@@ -147,7 +149,7 @@ export async function renderSocialCard(page, site, entry) {
   if (!fit.fit) {
     throw new Error(entry.route + ": title does not fit in three readable lines at the 42px minimum.");
   }
-  const bytes = await page.screenshot({ type: "jpeg", quality: 78, animations: "disabled" });
+  const bytes = await page.screenshot({ type: "jpeg", quality, animations: "disabled" });
   const dimensions = readJpegDimensions(bytes);
   if (dimensions.width !== 1200 || dimensions.height !== 630) {
     throw new Error(entry.route + ": expected a 1200x630 social card, received " + dimensions.width + "x" + dimensions.height + ".");
@@ -156,6 +158,24 @@ export async function renderSocialCard(page, site, entry) {
     throw new Error(entry.route + ": social card exceeds the 180 KiB per-image budget (" + bytes.length + " bytes).");
   }
   return { bytes, fit };
+}
+
+async function publicBytesWithoutGeneratedCards(root) {
+  const generatedDirectory = join(root, "assets", "seo", "social-cards");
+  const files = [];
+  async function visit(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const file = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await visit(file);
+      } else if (!file.startsWith(generatedDirectory + "/") && extname(file).toLowerCase() !== ".pdf") {
+        files.push(file);
+      }
+    }
+  }
+  await visit(root);
+  const sizes = await Promise.all(files.map(async (file) => (await stat(file)).size));
+  return sizes.reduce((total, size) => total + size, 0);
 }
 
 export async function generateSocialCards(root = DEFAULT_ROOT, configPath = DEFAULT_CONFIG) {
@@ -180,25 +200,43 @@ export async function generateSocialCards(root = DEFAULT_ROOT, configPath = DEFA
   let totalBytes = 0;
   try {
     const page = await browser.newPage({ deviceScaleFactor: 1, viewport: { width: 1200, height: 630 } });
-    for (const entry of eligible) {
+    const publicBytes = await publicBytesWithoutGeneratedCards(root);
+    const cardBudget = AGGREGATE_LIMIT - publicBytes - AGGREGATE_RESERVE;
+    if (cardBudget <= 0) {
+      throw new Error("Existing public output leaves no safe room for social cards under the 1 MiB site budget (" + publicBytes + " bytes before cards).");
+    }
+
+    let selectedQuality;
+    let renderedCards;
+    for (const quality of JPEG_QUALITIES) {
+      renderedCards = [];
+      for (const entry of eligible) {
+        renderedCards.push({ entry, rendered: await renderSocialCard(page, config.site, entry, quality) });
+      }
+      totalBytes = renderedCards.reduce((total, { rendered }) => total + rendered.bytes.length, 0);
+      if (totalBytes <= cardBudget) {
+        selectedQuality = quality;
+        break;
+      }
+    }
+    if (selectedQuality === undefined) {
+      throw new Error("Generated social cards need " + totalBytes + " bytes at the minimum JPEG quality; only " + cardBudget + " bytes are available under the 1 MiB site budget.");
+    }
+
+    for (const { entry, rendered } of renderedCards) {
       const imagePath = getSocialCardImagePath(entry.route);
       const file = join(root, imagePath.replace(/^\/+/, ""));
       await mkdir(dirname(file), { recursive: true });
-      const rendered = await renderSocialCard(page, config.site, entry);
       await writeFile(file, rendered.bytes);
       images.set(entry.route, imagePath);
-      totalBytes += rendered.bytes.length;
       outputEvidence.push(entry.route + "=" + rendered.bytes.length + "B/" + rendered.fit.fontSize + "px");
-    }
-    if (totalBytes > AGGREGATE_LIMIT) {
-      throw new Error("Generated social cards exceed the 1 MiB aggregate image budget (" + totalBytes + " bytes).");
     }
     console.log(
       "Social-card renderer @playwright/test " + playwrightVersion + "; Chromium " + browser.version() +
       "; Node " + process.version + "; OS " + process.platform + " " + os.release() +
       "; requested font stack " + FONT_STACK + "."
     );
-    console.log("Generated " + images.size + " social cards (" + totalBytes + " bytes): " + outputEvidence.join(", "));
+    console.log("Generated " + images.size + " social cards at JPEG quality " + selectedQuality + " (" + totalBytes + " bytes; " + cardBudget + " available after " + publicBytes + " non-card public bytes): " + outputEvidence.join(", "));
   } catch (error) {
     throw new Error("Social card generation failed: " + error.message, { cause: error });
   } finally {
