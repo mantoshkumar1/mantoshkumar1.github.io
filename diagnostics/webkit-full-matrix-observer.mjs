@@ -370,6 +370,10 @@ function safePageKind(url) {
   }
 }
 
+function safeNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 function safeSummaryDocument(document) {
   const frames = Array.isArray(document.frames) ? document.frames : [];
   const times = frames.map((frame) => frame.at).filter(Number.isFinite);
@@ -386,6 +390,9 @@ function safeSummaryDocument(document) {
   const visibility = Array.isArray(document.visibilityEvents) ? document.visibilityEvents : [];
   return {
     pageKind: safePageKind(document.url),
+    timeOrigin: safeNumber(document.timeOrigin),
+    startedAt: safeNumber(document.startedAt),
+    endedAt: safeNumber(document.endedAt),
     frameCount: Number.isFinite(document.frameCount) ? document.frameCount : 0,
     storedFrameCount: frames.length,
     omittedFrameCount: Number.isFinite(document.omittedFrameCount) ? document.omittedFrameCount : 0,
@@ -419,7 +426,6 @@ function safeSummaryDocument(document) {
     mainScriptMaxDurationMs: resourceDurations.length ? Math.max(...resourceDurations) : null,
     samplingCostTotalMs: Number.isFinite(document.samplingCostTotalMs) ? document.samplingCostTotalMs : 0,
     samplingCostMaxMs: Number.isFinite(document.samplingCostMaxMs) ? document.samplingCostMaxMs : 0,
-    omittedDocumentCount: Number.isFinite(document.omittedDocumentCount) ? document.omittedDocumentCount : 0,
     navigationPersistenceDurationMs: Number.isFinite(document.navigationPersistenceDurationMs)
       ? document.navigationPersistenceDurationMs : 0,
     resourceObserverError: Boolean(document.resourceObserverError),
@@ -444,7 +450,18 @@ function safeSummary(record) {
     parallelIndex: record.parallelIndex,
     status: record.status,
     sampled: record.sampled,
-    durationMs: record.nodeWindow?.durationMs ?? null,
+    omittedDocumentCount: Number.isInteger(record.browserObservation?.omittedDocumentCount) &&
+      record.browserObservation.omittedDocumentCount >= 0
+      ? record.browserObservation.omittedDocumentCount : 0,
+    storageError: Boolean(record.browserObservation?.storageError),
+    hookError: Boolean(record.browserObservation?.hookError),
+    nodeWindow: record.nodeWindow ? {
+      startedEpochMs: safeNumber(record.nodeWindow.startedEpochMs),
+      startedMonotonicMs: safeNumber(record.nodeWindow.startedMonotonicMs),
+      endedEpochMs: safeNumber(record.nodeWindow.endedEpochMs),
+      endedMonotonicMs: safeNumber(record.nodeWindow.endedMonotonicMs),
+      durationMs: safeNumber(record.nodeWindow.durationMs)
+    } : null,
     observationError: Boolean(record.observationError),
     persistenceError: Boolean(record.persistenceError),
     documents: Array.isArray(record.browserObservation?.documents)
