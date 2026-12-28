@@ -322,6 +322,8 @@ test.afterEach(async ({ page }, testInfo) => {
     sourceFile,
     line: testInfo.line,
     column: testInfo.column,
+    identityTitle: Array.isArray(testInfo.titlePath)
+      ? testInfo.titlePath.slice(1).join(" › ") : testInfo.title,
     sampled: Boolean(nodeStart?.captureBrowser),
     workerIndex: testInfo.workerIndex,
     parallelIndex: testInfo.parallelIndex,
@@ -436,7 +438,7 @@ function safeSummary(record) {
     sourceFile: record.sourceFile,
     line: record.line,
     column: record.column,
-    title: record.title,
+    title: record.identityTitle,
     retry: record.retry,
     workerIndex: record.workerIndex,
     parallelIndex: record.parallelIndex,

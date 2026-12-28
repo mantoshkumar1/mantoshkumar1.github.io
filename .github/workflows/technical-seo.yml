@@ -176,7 +176,7 @@ jobs:
           const allowedStatuses = new Set(["passed", "failed", "timedOut", "skipped", "interrupted"]);
           const observed = new Set();
           for (const { path, record } of records) {
-            const identity = key({ ...record, file: normalizeSourceFile(record.sourceFile) });
+            const identity = key({ ...record, file: normalizeSourceFile(record.sourceFile), title: record.identityTitle });
             if (!expectedSet.has(identity) || record.schema !== "webkit-actionability-observation-r942-v3" ||
                 record.mode !== process.env.EXPECTED_MODE || !record.testId ||
                 !allowedStatuses.has(record.status) || record.persistenceError || record.observationError ||
@@ -447,4 +447,3 @@ jobs:
           path: diagnostics/results/workers-1
           if-no-files-found: error
           retention-days: 14
-
