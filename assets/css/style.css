@@ -2402,7 +2402,6 @@ nav .nav-cta:not([aria-current="page"]):focus-visible {
 .hero-content {
   width: 100%;
   max-width: 900px;
-  animation: premium-enter .75s var(--ease-out) both;
 }
 
 .eyebrow,
