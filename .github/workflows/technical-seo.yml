@@ -189,20 +189,27 @@ jobs:
                 record.mode !== process.env.EXPECTED_MODE || !record.testId ||
                 record.status !== "passed" || !observation?.currentDocumentCaptured ||
                 record.observationError || observation.storageError || observation.hookError ||
-                observation.resourceObserverError ||
                 !Array.isArray(observation.documents) || observation.documents.length < 1 ||
-                observation.documents.some((document) => !Array.isArray(document.frames) || !Array.isArray(document.actionEvents))) {
+                observation.documents.some((document) =>
+                  document.resourceObserverError ||
+                  !Array.isArray(document.frames) ||
+                  !Array.isArray(document.actionEvents))) {
               throw new Error(`Missing, empty, or errored R942 executed evidence in ${path}`);
             }
           }
 
-          const recruiterRecord = records.find(({ record }) =>
+          const recruiterRecords = records.filter(({ record }) =>
             record.title === "recruiter path exposes résumé resources"
           );
-          const homepage = recruiterRecord?.record.browserObservation.documents
-            .find((document) => new URL(document.url).pathname === "/");
-          if (!homepage || homepage.frames.length < 1 || !Array.isArray(homepage.actionEvents)) {
-            throw new Error("The recruiter homepage observation did not survive navigation with frame data");
+          if (recruiterRecords.length !== expectedProjects.length) {
+            throw new Error("Expected recruiter homepage observations for both projects, found " + recruiterRecords.length);
+          }
+          for (const { record } of recruiterRecords) {
+            const homepage = record.browserObservation.documents
+              .find((document) => new URL(document.url).pathname === "/");
+            if (!homepage || homepage.frames.length < 1 || !Array.isArray(homepage.actionEvents)) {
+              throw new Error("The recruiter homepage observation for " + record.project + " did not survive navigation with frame data");
+            }
           }
 
           console.log(`Validated six distinct executed ${process.env.EXPECTED_MODE} JSON files, including retained homepage data.`);
@@ -268,20 +275,27 @@ jobs:
                 record.mode !== process.env.EXPECTED_MODE || !record.testId ||
                 record.status !== "passed" || !observation?.currentDocumentCaptured ||
                 record.observationError || observation.storageError || observation.hookError ||
-                observation.resourceObserverError ||
                 !Array.isArray(observation.documents) || observation.documents.length < 1 ||
-                observation.documents.some((document) => !Array.isArray(document.frames) || !Array.isArray(document.actionEvents))) {
+                observation.documents.some((document) =>
+                  document.resourceObserverError ||
+                  !Array.isArray(document.frames) ||
+                  !Array.isArray(document.actionEvents))) {
               throw new Error(`Missing, empty, or errored R942 executed evidence in ${path}`);
             }
           }
 
-          const recruiterRecord = records.find(({ record }) =>
+          const recruiterRecords = records.filter(({ record }) =>
             record.title === "recruiter path exposes résumé resources"
           );
-          const homepage = recruiterRecord?.record.browserObservation.documents
-            .find((document) => new URL(document.url).pathname === "/");
-          if (!homepage || homepage.frames.length < 1 || !Array.isArray(homepage.actionEvents)) {
-            throw new Error("The recruiter homepage observation did not survive navigation with frame data");
+          if (recruiterRecords.length !== expectedProjects.length) {
+            throw new Error("Expected recruiter homepage observations for both projects, found " + recruiterRecords.length);
+          }
+          for (const { record } of recruiterRecords) {
+            const homepage = record.browserObservation.documents
+              .find((document) => new URL(document.url).pathname === "/");
+            if (!homepage || homepage.frames.length < 1 || !Array.isArray(homepage.actionEvents)) {
+              throw new Error("The recruiter homepage observation for " + record.project + " did not survive navigation with frame data");
+            }
           }
 
           console.log(`Validated six distinct executed ${process.env.EXPECTED_MODE} JSON files, including retained homepage data.`);
