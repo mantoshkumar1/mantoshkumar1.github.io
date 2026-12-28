@@ -75,6 +75,123 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Verify full WebKit matrix discovery
+        id: full_matrix_discovery
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
+        run: |
+          set -euo pipefail
+          mkdir -p diagnostics/results/full-matrix
+          npx playwright test --list > diagnostics/results/full-matrix/root-discovery.txt 2>&1 || { cat diagnostics/results/full-matrix/root-discovery.txt; exit 1; }
+          npx playwright test --config=diagnostics/webkit-full-matrix.config.mjs --list > diagnostics/results/full-matrix/diagnostic-discovery.txt 2>&1 || { cat diagnostics/results/full-matrix/diagnostic-discovery.txt; exit 1; }
+          cat diagnostics/results/full-matrix/root-discovery.txt
+          cat diagnostics/results/full-matrix/diagnostic-discovery.txt
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+
+          function identities(text) {
+            return text.split(/\r?\n/).flatMap((line) => {
+              const match = line.match(/^\s*\[([^\]]+)\]\s+›\s+(.+?):(\d+):(\d+)\s+›\s+(.+?)\s*$/);
+              return match ? [{ project: match[1], file: match[2], line: Number(match[3]), column: Number(match[4]), title: match[5] }] : [];
+            });
+          }
+          const rootText = await readFile("diagnostics/results/full-matrix/root-discovery.txt", "utf8");
+          const diagnosticText = await readFile("diagnostics/results/full-matrix/diagnostic-discovery.txt", "utf8");
+          const root = identities(rootText);
+          const diagnostic = identities(diagnosticText);
+          if (root.length !== 81 || diagnostic.length !== root.length ||
+              JSON.stringify(diagnostic) !== JSON.stringify(root)) {
+            throw new Error(`Full-matrix identity mismatch: root=${root.length}, diagnostic=${diagnostic.length}; see retained raw discovery outputs`);
+          }
+          console.log(`Validated exact ordered root/diagnostic identity match (${root.length} tests).`);
+          NODE
+      - name: Run full WebKit matrix observation
+        id: full_matrix_run
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' && steps.full_matrix_discovery.outcome == 'success' }}
+        env:
+          WEBKIT_DIAGNOSTIC_MODE: full-matrix
+          WEBKIT_FULL_MATRIX_OUTPUT_DIR: diagnostics/results/full-matrix/test-results
+        run: npx playwright test --config=diagnostics/webkit-full-matrix.config.mjs
+      - name: Validate full-matrix observations
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' && steps.full_matrix_discovery.outcome == 'success' && steps.full_matrix_run.outcome != 'skipped' }}
+        env:
+          DIAGNOSTIC_DIR: diagnostics/results/full-matrix/test-results
+          ROOT_DISCOVERY: diagnostics/results/full-matrix/root-discovery.txt
+          EXPECTED_MODE: full-matrix
+          FULL_MATRIX_RUN_OUTCOME: ${{ steps.full_matrix_run.outcome }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdir, readFile } from "node:fs/promises";
+          import { join } from "node:path";
+
+          async function walk(directory) {
+            const entries = await readdir(directory, { withFileTypes: true });
+            const nested = await Promise.all(entries.map((entry) => {
+              const path = join(directory, entry.name);
+              return entry.isDirectory() ? walk(path) : Promise.resolve([path]);
+            }));
+            return nested.flat();
+          }
+          function identities(text) {
+            return text.split(/\r?\n/).flatMap((line) => {
+              const match = line.match(/^\s*\[([^\]]+)\]\s+›\s+(.+?):(\d+):(\d+)\s+›\s+(.+?)\s*$/);
+              return match ? [{ project: match[1], file: match[2], line: Number(match[3]), column: Number(match[4]), title: match[5] }] : [];
+            });
+          }
+          const expected = identities(await readFile(process.env.ROOT_DISCOVERY, "utf8"));
+          const files = (await walk(process.env.DIAGNOSTIC_DIR))
+            .filter((path) => path.includes("webkit-observation-") && path.endsWith(".json"));
+          if (!expected.length || files.length < expected.length) {
+            throw new Error(`Missing executed observation records: expected at least ${expected.length}, found ${files.length}`);
+          }
+          const records = await Promise.all(files.map(async (path) => ({
+            path,
+            record: JSON.parse(await readFile(path, "utf8"))
+          })));
+          const key = ({ project, file, line, column, title }) => JSON.stringify([project, file, line, column, title]);
+          const expectedKeys = expected.map(key);
+          const expectedSet = new Set(expectedKeys);
+          if (expectedSet.size !== expected.length) throw new Error("Root discovery contains duplicate test identities");
+          const allowedStatuses = new Set(["passed", "failed", "timedOut", "skipped", "interrupted"]);
+          const observed = new Set();
+          for (const { path, record } of records) {
+            const identity = key({ ...record, file: record.sourceFile });
+            if (!expectedSet.has(identity) || record.schema !== "webkit-actionability-observation-r942-v3" ||
+                record.mode !== process.env.EXPECTED_MODE || !record.testId ||
+                !allowedStatuses.has(record.status) || record.persistenceError || record.observationError ||
+                !Number.isFinite(record.nodeWindow?.durationMs)) {
+              throw new Error(`Missing, unexpected, or errored executed evidence in ${path}`);
+            }
+            observed.add(identity);
+            const target = record.sourceFile === "tests/browser/cross-browser-critical.spec.mjs" &&
+              record.title === "recruiter path exposes résumé resources";
+            if (target) {
+              const observation = record.browserObservation;
+              if (!record.sampled || !observation?.currentDocumentCaptured || observation.storageError ||
+                  observation.hookError || !Array.isArray(observation.documents) || observation.documents.length < 1 ||
+                  observation.documents.some((document) => document.resourceObserverError ||
+                    !Array.isArray(document.frames) || !Array.isArray(document.actionEvents))) {
+                throw new Error(`Missing or errored recruiter navigation observation in ${path}`);
+              }
+            } else if (record.sampled || record.browserObservation !== null) {
+              throw new Error(`Unexpected browser payload for an unsampled test identity in ${path}`);
+            }
+          }
+          const missing = expectedKeys.filter((identity) => !observed.has(identity));
+          if (missing.length) throw new Error(`Missing ${missing.length} root-discovered test identities from persisted execution evidence`);
+          const recruiters = records.filter(({ record }) => record.sourceFile === "tests/browser/cross-browser-critical.spec.mjs" &&
+            record.title === "recruiter path exposes résumé resources" && record.sampled);
+          const recruiterProjects = new Set(recruiters.map(({ record }) => record.project));
+          if (recruiterProjects.size !== 3) throw new Error(`Expected recruiter navigation capture in all three critical browser projects, found ${recruiterProjects.size}`);
+          console.log(`Validated complete persisted evidence for ${expected.length} discovered identities (${records.length} attempts); full test command outcome=${process.env.FULL_MATRIX_RUN_OUTCOME}. Test failures remain CI failures and are not reclassified as passed.`);
+          NODE
+      - name: Upload full-matrix WebKit observations
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' && steps.full_matrix_run.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-full-matrix-${{ github.run_id }}
+          path: diagnostics/results/full-matrix
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify WebKit diagnostic discovery (workers=2)
         if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
         run: |
