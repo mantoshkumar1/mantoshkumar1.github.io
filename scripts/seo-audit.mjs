@@ -1,7 +1,14 @@
-import { readdir, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 const root = resolve(process.env.SITE_ROOT || join(import.meta.dirname, ".."));
+// Only the built artifact contains the owner-supplied non-page verification document.
+const builtOutput = Boolean(process.env.SITE_ROOT);
+const verificationFilename = "google10e2869e3c05c107.html";
+const verificationLength = 53;
+const verificationSha256 = "265bc650f48dcb782103b69a3eab29d15ef9b29d77eedf50b6221c937503ad0e";
+let verificationSeen = false;
 const required = [
   /<meta\s+charset=/i,
   /<meta\s+name=["']viewport["']/i,
@@ -36,8 +43,20 @@ function routeFor(path) {
 }
 
 for (const file of files) {
-  const html = await readFile(file, "utf8");
   const path = relative(root, file);
+  if (builtOutput && path === verificationFilename) {
+    verificationSeen = true;
+    const metadata = await lstat(file);
+    if (!metadata.isFile()) {
+      failures.push(`${path}: verification document must be a regular file with the exact owner-supplied bytes`);
+      continue;
+    }
+    const bytes = await readFile(file);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    if (bytes.length === verificationLength && digest === verificationSha256) continue;
+    failures.push(`${path}: verification document must be a regular file with the exact owner-supplied bytes`);
+  }
+  const html = await readFile(file, "utf8");
   if (path === "404.html") {
     if (!/<meta\s+name=["']robots["']\s+content=["']noindex,?\s*follow["']/i.test(html)) failures.push(`${path}: missing noindex directive`);
     continue;
@@ -65,8 +84,10 @@ for (const file of files) {
   }
 }
 
+if (builtOutput && !verificationSeen) failures.push(`${verificationFilename}: missing verification document in built output`);
+
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);
 }
-console.log(`SEO audit passed for ${files.length} HTML files.`);
+console.log(`SEO audit passed for ${files.length - (builtOutput ? 1 : 0)} HTML pages.${builtOutput ? " Exact Google verification document validated." : ""}`);

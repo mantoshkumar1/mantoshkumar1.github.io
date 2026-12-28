@@ -2,7 +2,7 @@
 
 A focused, human-run release check for changes whose behavior depends on a physical device or browser engine. This is a checklist and evidence template, not a supported-device guarantee or a record of completed testing.
 
-**Source baseline:** `main` at `90b38325f66c238be667da60f805890f8f46b73b` (2026-10-26). Review the candidate commit, not just this baseline. **Automated boundary:** the current Playwright configuration runs desktop Chromium and an iPhone 13 viewport with Chromium. That viewport is emulation, not physical iOS Safari. See [release confidence](RELEASE_CONFIDENCE.md) and [`playwright.config.mjs`](../playwright.config.mjs). This checklist adds no Firefox/WebKit automation and makes no device-test claim.
+**Source baseline:** `main` at `90b38325f66c238be667da60f805890f8f46b73b` (2026-10-26). Review the candidate commit, not just this baseline. **Automated boundary:** the merged configuration runs the full suite on desktop and mobile Chromium, with an emulated iPhone 13 viewport, and three focused cases each on desktop Chromium, Firefox and Linux WebKit in the SEO audit. Pages retains Chromium coverage. Linux WebKit does not establish Apple Safari or physical iOS coverage. See [release confidence](RELEASE_CONFIDENCE.md), [`playwright.config.mjs`](../playwright.config.mjs), and the [source main CI run](https://github.com/mantoshkumar1/mantoshkumar1.github.io/actions/runs/51122745691). This checklist makes no device-test claim.
 
 ## Choose the smallest relevant check
 
