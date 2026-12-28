@@ -88,10 +88,21 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFile } from "node:fs/promises";
 
+          const originalFiles = new Set([
+            "tests/browser/ask-mantosh-modal-boundary.spec.mjs",
+            "tests/browser/cross-browser-critical.spec.mjs",
+            "tests/browser/dogbuild.spec.mjs",
+            "tests/browser/visitor-flows.spec.mjs"
+          ]);
+          function normalizeSourceFile(file) {
+            if (originalFiles.has(file)) return file;
+            const rootRelative = `tests/browser/${file}`;
+            return originalFiles.has(rootRelative) ? rootRelative : file;
+          }
           function identities(text) {
             return text.split(/\r?\n/).flatMap((line) => {
               const match = line.match(/^\s*\[([^\]]+)\]\s+›\s+(.+?):(\d+):(\d+)\s+›\s+(.+?)\s*$/);
-              return match ? [{ project: match[1], file: match[2], line: Number(match[3]), column: Number(match[4]), title: match[5] }] : [];
+              return match ? [{ project: match[1], file: normalizeSourceFile(match[2]), line: Number(match[3]), column: Number(match[4]), title: match[5] }] : [];
             });
           }
           const rootText = await readFile("diagnostics/results/full-matrix/root-discovery.txt", "utf8");
@@ -131,10 +142,21 @@ jobs:
             }));
             return nested.flat();
           }
+          const originalFiles = new Set([
+            "tests/browser/ask-mantosh-modal-boundary.spec.mjs",
+            "tests/browser/cross-browser-critical.spec.mjs",
+            "tests/browser/dogbuild.spec.mjs",
+            "tests/browser/visitor-flows.spec.mjs"
+          ]);
+          function normalizeSourceFile(file) {
+            if (originalFiles.has(file)) return file;
+            const rootRelative = `tests/browser/${file}`;
+            return originalFiles.has(rootRelative) ? rootRelative : file;
+          }
           function identities(text) {
             return text.split(/\r?\n/).flatMap((line) => {
               const match = line.match(/^\s*\[([^\]]+)\]\s+›\s+(.+?):(\d+):(\d+)\s+›\s+(.+?)\s*$/);
-              return match ? [{ project: match[1], file: match[2], line: Number(match[3]), column: Number(match[4]), title: match[5] }] : [];
+              return match ? [{ project: match[1], file: normalizeSourceFile(match[2]), line: Number(match[3]), column: Number(match[4]), title: match[5] }] : [];
             });
           }
           const expected = identities(await readFile(process.env.ROOT_DISCOVERY, "utf8"));
@@ -154,7 +176,7 @@ jobs:
           const allowedStatuses = new Set(["passed", "failed", "timedOut", "skipped", "interrupted"]);
           const observed = new Set();
           for (const { path, record } of records) {
-            const identity = key({ ...record, file: record.sourceFile });
+            const identity = key({ ...record, file: normalizeSourceFile(record.sourceFile) });
             if (!expectedSet.has(identity) || record.schema !== "webkit-actionability-observation-r942-v3" ||
                 record.mode !== process.env.EXPECTED_MODE || !record.testId ||
                 !allowedStatuses.has(record.status) || record.persistenceError || record.observationError ||
@@ -425,3 +447,4 @@ jobs:
           path: diagnostics/results/workers-1
           if-no-files-found: error
           retention-days: 14
+
