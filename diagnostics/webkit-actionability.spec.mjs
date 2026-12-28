@@ -255,7 +255,7 @@ test.afterEach(async ({ page }, testInfo) => {
         return {
           documents: [],
           omittedDocumentCount: 0,
-          hookError: "R937 init hook did not run on the final document"
+          hookError: "R942 init hook did not run on the final document"
         };
       }
 
