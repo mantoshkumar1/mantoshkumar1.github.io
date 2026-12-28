@@ -1,11 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const outputDir = resolve(process.env.WEBKIT_DIAGNOSTIC_OUTPUT_DIR || "diagnostics/results/local");
+const configDir = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(configDir, "..");
+const configuredOutputDir = process.env.WEBKIT_DIAGNOSTIC_OUTPUT_DIR || "diagnostics/results/local";
+const outputDir = resolve(repoRoot, configuredOutputDir);
 
 export default defineConfig({
-  testDir: "diagnostics",
-  testMatch: "webkit-actionability.spec.mjs",
+  testDir: repoRoot,
+  testMatch: "diagnostics/webkit-actionability.spec.mjs",
   outputDir,
   fullyParallel: false,
   forbidOnly: true,
@@ -25,11 +29,12 @@ export default defineConfig({
   expect: { timeout: 5_000 },
   webServer: {
     command: "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist",
+    cwd: repoRoot,
     url: "http://127.0.0.1:4173/",
     reuseExistingServer: false,
     timeout: 30_000,
-    stdout: "ignore",
-    stderr: "ignore"
+    stdout: "pipe",
+    stderr: "pipe"
   },
   projects: [
     {

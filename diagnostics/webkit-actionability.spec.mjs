@@ -1,7 +1,10 @@
 import { test } from "@playwright/test";
 import "../tests/browser/cross-browser-critical.spec.mjs";
 
-const FRAME_SAMPLE_CAP = 1200;
+const FRAME_SAMPLE_CAP = 300;
+const DOCUMENT_SAMPLE_CAP = 8;
+const PERSISTED_CHARACTER_CAP = 1_500_000;
+const STORAGE_KEY = "__webkitActionabilityObservationR937";
 const nodeWindows = new Map();
 
 // The complete critical spec above remains the source of all assertions and network restrictions.
@@ -13,12 +16,28 @@ test.beforeEach(async ({ page }, testInfo) => {
     startedMonotonicMs: performance.now()
   });
 
-  await page.addInitScript(({ frameSampleCap }) => {
+  await page.addInitScript(({ frameSampleCap, documentSampleCap, persistedCharacterCap, storageKey }) => {
+    function readStoredDocuments() {
+      try {
+        const parsed = JSON.parse(sessionStorage.getItem(storageKey) || "{}");
+        return {
+          documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+          omittedDocumentCount: Number.isInteger(parsed.omittedDocumentCount) ? parsed.omittedDocumentCount : 0,
+          storageError: parsed.storageError || null
+        };
+      } catch (error) {
+        return { documents: [], omittedDocumentCount: 0, storageError: String(error).slice(0, 240) };
+      }
+    }
+
     const state = {
       startedAt: performance.now(),
+      startedUrl: location.href,
       frameCount: 0,
       omittedFrameCount: 0,
-      sampleCap: frameSampleCap,
+      samplingCostTotalMs: 0,
+      samplingCostMaxMs: 0,
+      navigationPersistenceDurationMs: 0,
       frames: [],
       actionEvents: [],
       visibilityEvents: [{ at: performance.now(), state: document.visibilityState }],
@@ -67,7 +86,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       }
       if (!pathname.endsWith("/assets/js/main.js") || state.mainScriptResources.length >= 16) return;
       state.mainScriptResources.push({
-        name: entry.name,
+        name: entry.name.slice(0, 500),
         startTime: entry.startTime,
         fetchStart: entry.fetchStart,
         requestStart: entry.requestStart,
@@ -109,14 +128,82 @@ test.beforeEach(async ({ page }, testInfo) => {
           trusted: event.isTrusted,
           id: target.id || null,
           label: label.slice(0, 120),
-          href: target.getAttribute("href"),
+          href: (target.getAttribute("href") || "").slice(0, 256),
           pointerType: event.pointerType || null
         });
       }, { capture: true, passive: true });
     }
 
+    function snapshotDocument() {
+      if (state.observer) {
+        for (const entry of state.observer.takeRecords()) recordResource(entry);
+        state.observer.disconnect();
+        state.observer = null;
+      }
+      state.stopped = true;
+      return {
+        url: location.href.slice(0, 1000),
+        timeOrigin: performance.timeOrigin,
+        startedAt: state.startedAt,
+        endedAt: performance.now(),
+        frameCount: state.frameCount,
+        storedFrameCount: state.frames.length,
+        omittedFrameCount: state.omittedFrameCount,
+        samplingCostTotalMs: state.samplingCostTotalMs,
+        samplingCostMaxMs: state.samplingCostMaxMs,
+        navigationPersistenceDurationMs: state.navigationPersistenceDurationMs,
+        frames: state.frames,
+        actionEvents: state.actionEvents,
+        visibilityEvents: state.visibilityEvents,
+        mainScriptResources: state.mainScriptResources,
+        resourceObserverError: state.resourceObserverError || null
+      };
+    }
+
+    function appendBounded(store, documentSnapshot) {
+      store.documents.push(documentSnapshot);
+      while (store.documents.length > documentSampleCap) {
+        // Preserve the first document (homepage) and the most recent navigation windows.
+        store.documents.splice(1, 1);
+        store.omittedDocumentCount += 1;
+      }
+
+      let serialized = JSON.stringify(store);
+      while (serialized.length > persistedCharacterCap) {
+        const target = store.documents.find((document) => document.frames.length > 1);
+        if (!target) break;
+        const before = target.frames.length;
+        target.frames = target.frames.filter((_, index) => index % 2 === 0);
+        target.omittedFrameCount += before - target.frames.length;
+        serialized = JSON.stringify(store);
+      }
+
+      while (serialized.length > persistedCharacterCap && store.documents.length > 1) {
+        store.documents.splice(1, 1);
+        store.omittedDocumentCount += 1;
+        serialized = JSON.stringify(store);
+      }
+      return serialized;
+    }
+
+    function persistCurrentDocument() {
+      const persistenceStartedAt = performance.now();
+      const store = readStoredDocuments();
+      try {
+        const documentSnapshot = snapshotDocument();
+        documentSnapshot.navigationPersistenceDurationMs = performance.now() - persistenceStartedAt;
+        sessionStorage.setItem(storageKey, appendBounded(store, documentSnapshot));
+        state.navigationPersistenceDurationMs = documentSnapshot.navigationPersistenceDurationMs;
+      } catch (error) {
+        state.persistenceError = String(error).slice(0, 240);
+      }
+    }
+
+    window.addEventListener("pagehide", persistCurrentDocument, { once: true });
+
     function sampleFrame(timestamp) {
       if (state.stopped) return;
+      const sampleStartedAt = performance.now();
       state.frameCount += 1;
       if (state.frames.length < frameSampleCap) {
         state.frames.push({
@@ -130,12 +217,25 @@ test.beforeEach(async ({ page }, testInfo) => {
       } else {
         state.omittedFrameCount += 1;
       }
+      const sampleCostMs = performance.now() - sampleStartedAt;
+      state.samplingCostTotalMs += sampleCostMs;
+      state.samplingCostMaxMs = Math.max(state.samplingCostMaxMs, sampleCostMs);
       requestAnimationFrame(sampleFrame);
     }
 
-    window.__webkitActionabilityObservationR929 = state;
+    window.__webkitActionabilityObservationR937 = {
+      state,
+      snapshotDocument,
+      readStoredDocuments,
+      appendBounded
+    };
     requestAnimationFrame(sampleFrame);
-  }, { frameSampleCap: FRAME_SAMPLE_CAP });
+  }, {
+    frameSampleCap: FRAME_SAMPLE_CAP,
+    documentSampleCap: DOCUMENT_SAMPLE_CAP,
+    persistedCharacterCap: PERSISTED_CHARACTER_CAP,
+    storageKey: STORAGE_KEY
+  });
 });
 
 test.afterEach(async ({ page }, testInfo) => {
@@ -148,50 +248,51 @@ test.afterEach(async ({ page }, testInfo) => {
   let observationError = null;
 
   try {
-    browserObservation = await page.evaluate(() => {
-      const state = window.__webkitActionabilityObservationR929;
-      if (!state) return { unavailable: "init script did not run" };
-      if (state.observer) {
-        for (const entry of state.observer.takeRecords()) {
-          let pathname;
-          try { pathname = new URL(entry.name, location.href).pathname; } catch { continue; }
-          if (!pathname.endsWith("/assets/js/main.js") || state.mainScriptResources.length >= 16) continue;
-          state.mainScriptResources.push({
-            name: entry.name,
-            startTime: entry.startTime,
-            fetchStart: entry.fetchStart,
-            requestStart: entry.requestStart,
-            responseStart: entry.responseStart,
-            responseEnd: entry.responseEnd,
-            duration: entry.duration,
-            transferSize: entry.transferSize,
-            encodedBodySize: entry.encodedBodySize,
-            decodedBodySize: entry.decodedBodySize
-          });
-        }
-        state.observer.disconnect();
+    browserObservation = await page.evaluate(({ storageKey, documentSampleCap, persistedCharacterCap }) => {
+      const hook = window.__webkitActionabilityObservationR937;
+      if (!hook) {
+        return {
+          documents: [],
+          omittedDocumentCount: 0,
+          hookError: "R937 init hook did not run on the final document"
+        };
       }
-      state.stopped = true;
+
+      const store = hook.readStoredDocuments();
+      try {
+        const serialized = hook.appendBounded(store, hook.snapshotDocument());
+        sessionStorage.removeItem(storageKey);
+        if (serialized.length > persistedCharacterCap) {
+          return {
+            documents: store.documents,
+            omittedDocumentCount: store.omittedDocumentCount,
+            hookError: "bounded observation exceeded its storage character cap"
+          };
+        }
+      } catch (error) {
+        store.storageError = String(error).slice(0, 240);
+      }
+
+      if (store.documents.length > documentSampleCap) {
+        store.documents.splice(1, store.documents.length - documentSampleCap);
+      }
       return {
-        timeOrigin: performance.timeOrigin,
-        startedAt: state.startedAt,
-        endedAt: performance.now(),
-        frameCount: state.frameCount,
-        storedFrameCount: state.frames.length,
-        omittedFrameCount: state.omittedFrameCount,
-        frames: state.frames,
-        actionEvents: state.actionEvents,
-        visibilityEvents: state.visibilityEvents,
-        mainScriptResources: state.mainScriptResources,
-        resourceObserverError: state.resourceObserverError || null
+        documents: store.documents,
+        omittedDocumentCount: store.omittedDocumentCount,
+        storageError: store.storageError || hook.state.persistenceError || null,
+        currentDocumentCaptured: true
       };
+    }, {
+      storageKey: STORAGE_KEY,
+      documentSampleCap: DOCUMENT_SAMPLE_CAP,
+      persistedCharacterCap: PERSISTED_CHARACTER_CAP
     });
   } catch (error) {
     observationError = String(error).slice(0, 500);
   }
 
   const record = {
-    schema: "webkit-actionability-observation-r929-v1",
+    schema: "webkit-actionability-observation-r937-v2",
     runId: process.env.GITHUB_RUN_ID || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
     mode: process.env.WEBKIT_DIAGNOSTIC_MODE || "unspecified",
@@ -214,14 +315,13 @@ test.afterEach(async ({ page }, testInfo) => {
     browserObservation,
     observationError
   };
-  const text = JSON.stringify(record);
   const safeTitle = testInfo.title.replace(/[^a-z0-9-]+/gi, "-").slice(0, 60);
   try {
     await testInfo.attach("webkit-observation-" + safeTitle, {
-      body: Buffer.from(text),
+      body: Buffer.from(JSON.stringify(record)),
       contentType: "application/json"
     });
   } catch (error) {
-    console.warn("R929 observation attachment unavailable:", String(error).slice(0, 500));
+    console.warn("R937 observation attachment unavailable:", String(error).slice(0, 500));
   }
 });
