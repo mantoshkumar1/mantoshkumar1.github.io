@@ -82,8 +82,27 @@ jobs:
           mkdir -p diagnostics/results/workers-2
           npx playwright test --config=diagnostics/playwright.config.mjs --list --workers=2 > diagnostics/results/workers-2/discovery.txt 2>&1 || { cat diagnostics/results/workers-2/discovery.txt; exit 1; }
           cat diagnostics/results/workers-2/discovery.txt
-          cases=$(grep -cF 'webkit-actionability.spec.mjs:' diagnostics/results/workers-2/discovery.txt || true)
-          test "$cases" -eq 6 || { echo "Expected 6 discovered tests for workers=2, found $cases"; exit 1; }
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+
+          const discovery = await readFile("diagnostics/results/workers-2/discovery.txt", "utf8");
+          const expectedTitles = [
+            "recruiter path exposes résumé resources",
+            "responsive navigation and appearance persist",
+            "Ask Mantosh uses a controlled response and clears the conversation"
+          ];
+          const expectedProjects = ["desktop-webkit", "mobile-chromium"];
+          const rows = discovery.split(/\r?\n/).flatMap((line) => {
+            const match = line.match(/^\s*\[([^\]]+)\]\s+›\s+.*tests\/browser\/cross-browser-critical\.spec\.mjs:\d+:\d+\s+›\s+(.+?)\s*$/);
+            return match ? [{ project: match[1], title: match[2] }] : [];
+          });
+          const expected = new Set(expectedProjects.flatMap((project) => expectedTitles.map((title) => `${project}\u0000${title}`)));
+          const actual = rows.map(({ project, title }) => `${project}\u0000${title}`);
+          if (rows.length !== 6 || new Set(actual).size !== 6 || actual.some((key) => !expected.has(key)) || expected.size !== actual.length) {
+            throw new Error(`Expected the six imported critical cases across both projects; parsed ${JSON.stringify(rows)}`);
+          }
+          console.log(`Validated six workers=2 imported source cases: ${rows.map(({ project, title }) => `${project}: ${title}`).join("; ")}`);
+          NODE
       - name: Verify WebKit diagnostic discovery (workers=1)
         if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
         run: |
@@ -91,8 +110,27 @@ jobs:
           mkdir -p diagnostics/results/workers-1
           npx playwright test --config=diagnostics/playwright.config.mjs --list --workers=1 > diagnostics/results/workers-1/discovery.txt 2>&1 || { cat diagnostics/results/workers-1/discovery.txt; exit 1; }
           cat diagnostics/results/workers-1/discovery.txt
-          cases=$(grep -cF 'webkit-actionability.spec.mjs:' diagnostics/results/workers-1/discovery.txt || true)
-          test "$cases" -eq 6 || { echo "Expected 6 discovered tests for workers=1, found $cases"; exit 1; }
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+
+          const discovery = await readFile("diagnostics/results/workers-1/discovery.txt", "utf8");
+          const expectedTitles = [
+            "recruiter path exposes résumé resources",
+            "responsive navigation and appearance persist",
+            "Ask Mantosh uses a controlled response and clears the conversation"
+          ];
+          const expectedProjects = ["desktop-webkit", "mobile-chromium"];
+          const rows = discovery.split(/\r?\n/).flatMap((line) => {
+            const match = line.match(/^\s*\[([^\]]+)\]\s+›\s+.*tests\/browser\/cross-browser-critical\.spec\.mjs:\d+:\d+\s+›\s+(.+?)\s*$/);
+            return match ? [{ project: match[1], title: match[2] }] : [];
+          });
+          const expected = new Set(expectedProjects.flatMap((project) => expectedTitles.map((title) => `${project}\u0000${title}`)));
+          const actual = rows.map(({ project, title }) => `${project}\u0000${title}`);
+          if (rows.length !== 6 || new Set(actual).size !== 6 || actual.some((key) => !expected.has(key)) || expected.size !== actual.length) {
+            throw new Error(`Expected the six imported critical cases across both projects; parsed ${JSON.stringify(rows)}`);
+          }
+          console.log(`Validated six workers=1 imported source cases: ${rows.map(({ project, title }) => `${project}: ${title}`).join("; ")}`);
+          NODE
       - name: Record diagnostic Python HTTP server implementation
         if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
         run: |
@@ -126,21 +164,35 @@ jobs:
           const files = (await walk(process.env.DIAGNOSTIC_DIR))
             .filter((path) => path.includes("webkit-observation-") && path.endsWith(".json"));
           if (files.length !== 6) {
-            throw new Error(`Expected six observation attachments, found ${files.length}`);
+            throw new Error(`Expected six persisted observation files, found ${files.length}`);
           }
 
           const records = await Promise.all(files.map(async (path) => ({
             path,
             record: JSON.parse(await readFile(path, "utf8"))
           })));
+          const expectedTitles = [
+            "recruiter path exposes résumé resources",
+            "responsive navigation and appearance persist",
+            "Ask Mantosh uses a controlled response and clears the conversation"
+          ];
+          const expectedProjects = ["desktop-webkit", "mobile-chromium"];
+          const expected = new Set(expectedProjects.flatMap((project) => expectedTitles.map((title) => `${project}\u0000${title}`)));
+          const actual = records.map(({ record }) => `${record.project}\u0000${record.title}`);
+          if (new Set(actual).size !== 6 || actual.some((key) => !expected.has(key)) || actual.length !== expected.size) {
+            throw new Error(`Expected one record for each original project/title pair; found ${JSON.stringify(actual)}`);
+          }
+
           for (const { path, record } of records) {
-            if (record.schema !== "webkit-actionability-observation-r937-v2" ||
-                record.mode !== process.env.EXPECTED_MODE ||
-                !record.browserObservation?.currentDocumentCaptured ||
-                record.browserObservation.storageError || record.browserObservation.hookError ||
-                !Array.isArray(record.browserObservation.documents) ||
-                record.browserObservation.documents.length < 1) {
-              throw new Error(`Missing executed R937 hook evidence in ${path}`);
+            const observation = record.browserObservation;
+            if (record.schema !== "webkit-actionability-observation-r942-v3" ||
+                record.mode !== process.env.EXPECTED_MODE || !record.testId ||
+                record.status !== "passed" || !observation?.currentDocumentCaptured ||
+                record.observationError || observation.storageError || observation.hookError ||
+                observation.resourceObserverError ||
+                !Array.isArray(observation.documents) || observation.documents.length < 1 ||
+                observation.documents.some((document) => !Array.isArray(document.frames) || !Array.isArray(document.actionEvents))) {
+              throw new Error(`Missing, empty, or errored R942 executed evidence in ${path}`);
             }
           }
 
@@ -149,11 +201,11 @@ jobs:
           );
           const homepage = recruiterRecord?.record.browserObservation.documents
             .find((document) => new URL(document.url).pathname === "/");
-          if (!homepage || !Array.isArray(homepage.frames) || !Array.isArray(homepage.actionEvents)) {
-            throw new Error("The recruiter homepage observation did not survive navigation");
+          if (!homepage || homepage.frames.length < 1 || !Array.isArray(homepage.actionEvents)) {
+            throw new Error("The recruiter homepage observation did not survive navigation with frame data");
           }
 
-          console.log(`Validated six executed ${process.env.EXPECTED_MODE} attachments, including retained homepage data.`);
+          console.log(`Validated six distinct executed ${process.env.EXPECTED_MODE} JSON files, including retained homepage data.`);
           NODE
       - name: Upload two-worker WebKit observations
         if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
@@ -191,21 +243,35 @@ jobs:
           const files = (await walk(process.env.DIAGNOSTIC_DIR))
             .filter((path) => path.includes("webkit-observation-") && path.endsWith(".json"));
           if (files.length !== 6) {
-            throw new Error(`Expected six observation attachments, found ${files.length}`);
+            throw new Error(`Expected six persisted observation files, found ${files.length}`);
           }
 
           const records = await Promise.all(files.map(async (path) => ({
             path,
             record: JSON.parse(await readFile(path, "utf8"))
           })));
+          const expectedTitles = [
+            "recruiter path exposes résumé resources",
+            "responsive navigation and appearance persist",
+            "Ask Mantosh uses a controlled response and clears the conversation"
+          ];
+          const expectedProjects = ["desktop-webkit", "mobile-chromium"];
+          const expected = new Set(expectedProjects.flatMap((project) => expectedTitles.map((title) => `${project}\u0000${title}`)));
+          const actual = records.map(({ record }) => `${record.project}\u0000${record.title}`);
+          if (new Set(actual).size !== 6 || actual.some((key) => !expected.has(key)) || actual.length !== expected.size) {
+            throw new Error(`Expected one record for each original project/title pair; found ${JSON.stringify(actual)}`);
+          }
+
           for (const { path, record } of records) {
-            if (record.schema !== "webkit-actionability-observation-r937-v2" ||
-                record.mode !== process.env.EXPECTED_MODE ||
-                !record.browserObservation?.currentDocumentCaptured ||
-                record.browserObservation.storageError || record.browserObservation.hookError ||
-                !Array.isArray(record.browserObservation.documents) ||
-                record.browserObservation.documents.length < 1) {
-              throw new Error(`Missing executed R937 hook evidence in ${path}`);
+            const observation = record.browserObservation;
+            if (record.schema !== "webkit-actionability-observation-r942-v3" ||
+                record.mode !== process.env.EXPECTED_MODE || !record.testId ||
+                record.status !== "passed" || !observation?.currentDocumentCaptured ||
+                record.observationError || observation.storageError || observation.hookError ||
+                observation.resourceObserverError ||
+                !Array.isArray(observation.documents) || observation.documents.length < 1 ||
+                observation.documents.some((document) => !Array.isArray(document.frames) || !Array.isArray(document.actionEvents))) {
+              throw new Error(`Missing, empty, or errored R942 executed evidence in ${path}`);
             }
           }
 
@@ -214,11 +280,11 @@ jobs:
           );
           const homepage = recruiterRecord?.record.browserObservation.documents
             .find((document) => new URL(document.url).pathname === "/");
-          if (!homepage || !Array.isArray(homepage.frames) || !Array.isArray(homepage.actionEvents)) {
-            throw new Error("The recruiter homepage observation did not survive navigation");
+          if (!homepage || homepage.frames.length < 1 || !Array.isArray(homepage.actionEvents)) {
+            throw new Error("The recruiter homepage observation did not survive navigation with frame data");
           }
 
-          console.log(`Validated six executed ${process.env.EXPECTED_MODE} attachments, including retained homepage data.`);
+          console.log(`Validated six distinct executed ${process.env.EXPECTED_MODE} JSON files, including retained homepage data.`);
           NODE
       - name: Upload one-worker WebKit observations
         if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}

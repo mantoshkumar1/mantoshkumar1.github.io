@@ -1,10 +1,11 @@
 import { test } from "@playwright/test";
+import { writeFile } from "node:fs/promises";
 import "../tests/browser/cross-browser-critical.spec.mjs";
 
 const FRAME_SAMPLE_CAP = 300;
 const DOCUMENT_SAMPLE_CAP = 8;
 const PERSISTED_CHARACTER_CAP = 1_500_000;
-const STORAGE_KEY = "__webkitActionabilityObservationR937";
+const STORAGE_KEY = "__webkitActionabilityObservationR942";
 const nodeWindows = new Map();
 
 // The complete critical spec above remains the source of all assertions and network restrictions.
@@ -223,7 +224,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       requestAnimationFrame(sampleFrame);
     }
 
-    window.__webkitActionabilityObservationR937 = {
+    window.__webkitActionabilityObservationR942 = {
       state,
       snapshotDocument,
       readStoredDocuments,
@@ -249,7 +250,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
   try {
     browserObservation = await page.evaluate(({ storageKey, documentSampleCap, persistedCharacterCap }) => {
-      const hook = window.__webkitActionabilityObservationR937;
+      const hook = window.__webkitActionabilityObservationR942;
       if (!hook) {
         return {
           documents: [],
@@ -292,7 +293,7 @@ test.afterEach(async ({ page }, testInfo) => {
   }
 
   const record = {
-    schema: "webkit-actionability-observation-r937-v2",
+    schema: "webkit-actionability-observation-r942-v3",
     runId: process.env.GITHUB_RUN_ID || null,
     runAttempt: process.env.GITHUB_RUN_ATTEMPT || null,
     mode: process.env.WEBKIT_DIAGNOSTIC_MODE || "unspecified",
@@ -317,11 +318,9 @@ test.afterEach(async ({ page }, testInfo) => {
   };
   const safeTitle = testInfo.title.replace(/[^a-z0-9-]+/gi, "-").slice(0, 60);
   try {
-    await testInfo.attach("webkit-observation-" + safeTitle, {
-      body: Buffer.from(JSON.stringify(record)),
-      contentType: "application/json"
-    });
+    const outputPath = testInfo.outputPath("webkit-observation-" + safeTitle + ".json");
+    await writeFile(outputPath, JSON.stringify(record), { encoding: "utf8", flag: "wx" });
   } catch (error) {
-    console.warn("R937 observation attachment unavailable:", String(error).slice(0, 500));
+    console.error("R942 observation file could not be persisted:", String(error).slice(0, 500));
   }
 });
