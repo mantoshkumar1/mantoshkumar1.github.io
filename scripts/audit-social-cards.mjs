@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, readFile, readdir } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getEligibleSocialEntries, getSocialCardImagePath, readJpegDimensions } from "./generate-social-cards.mjs";
@@ -10,6 +11,10 @@ const ROOT = resolve(process.env.SITE_ROOT || join(SOURCE_ROOT, "dist"));
 const CONFIG = resolve(process.env.SEO_CONFIG || join(SOURCE_ROOT, "seo.config.json"));
 const IMAGE_LIMIT = 180 * 1024;
 const AGGREGATE_LIMIT = 1024 * 1024;
+const VERIFICATION_FILENAME = "google10e2869e3c05c107.html";
+const VERIFICATION_ROUTE = "/" + VERIFICATION_FILENAME;
+const VERIFICATION_LENGTH = 53;
+const VERIFICATION_SHA256 = "265bc650f48dcb782103b69a3eab29d15ef9b29d77eedf50b6221c937503ad0e";
 
 function fileForRoute(route) {
   const relative = route.replace(/^\/+/, "");
@@ -42,7 +47,27 @@ export async function auditSocialCards(root = ROOT, configPath = CONFIG) {
   const errors = [];
   const imageFiles = [];
   let totalBytes = 0;
+  let verificationSeen = false;
   for (const entry of entries) {
+    if (entry.route === VERIFICATION_ROUTE) {
+      verificationSeen = true;
+      const verificationFile = join(root, VERIFICATION_FILENAME);
+      try {
+        const metadata = await lstat(verificationFile);
+        if (!metadata.isFile()) {
+          errors.push(VERIFICATION_FILENAME + ": verification document must be a regular file with the exact owner-supplied bytes");
+        } else {
+          const bytes = await readFile(verificationFile);
+          const digest = createHash("sha256").update(bytes).digest("hex");
+          if (bytes.length !== VERIFICATION_LENGTH || digest !== VERIFICATION_SHA256) {
+            errors.push(VERIFICATION_FILENAME + ": verification document must be a regular file with the exact owner-supplied bytes");
+          }
+        }
+      } catch {
+        errors.push(VERIFICATION_FILENAME + ": verification document must be a regular file with the exact owner-supplied bytes");
+      }
+      continue;
+    }
     const html = await readFile(fileForRoute(entry.route), "utf8");
     const expectedPath = entry.page.image || generated.get(entry.route) || config.site.socialImage;
     const expectedUrl = new URL(expectedPath, config.site.url).href;
@@ -61,6 +86,7 @@ export async function auditSocialCards(root = ROOT, configPath = CONFIG) {
     totalBytes += bytes.length;
     imageFiles.push(imageFile);
   }
+  if (!verificationSeen) errors.push(VERIFICATION_FILENAME + ": missing verification document in built output");
   const fallbackFile = join(root, config.site.socialImage.replace(/^\/+/, ""));
   try {
     await readFile(fallbackFile);
