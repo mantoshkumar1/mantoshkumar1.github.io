@@ -69,3 +69,73 @@ test('actual Pages build delivers the linked privacy page without publishing pri
     rmSync(negative, { recursive: true, force: true });
   }
 });
+
+
+test('actual Pages output passes the final SEO audit only with exact verification bytes and valid real pages', async () => {
+  const { writeFileSync, mkdirSync } = await import('node:fs');
+  const verificationName = 'google10e2869e3c05c107.html';
+  const verificationBytes = Buffer.from('google-site-verification: google10e2869e3c05c107.html', 'utf8');
+  const runFinalAudit = (directory) => spawnSync(process.execPath, [path.join(root, 'scripts/seo-audit.mjs')], {
+    cwd: root,
+    env: { ...process.env, SITE_ROOT: directory },
+    encoding: 'utf8',
+  });
+  const assertAuditPasses = (directory) => {
+    const result = runFinalAudit(directory);
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, String(result.stdout) + String(result.stderr));
+    assert.match(result.stdout, /Exact Google verification document validated/);
+  };
+
+  const build = spawnSync(process.execPath, [path.join(root, 'scripts/build-pages.mjs')], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(build.error, undefined, build.error?.message);
+  assert.equal(build.status, 0, String(build.stdout) + String(build.stderr));
+  assert.deepEqual(readFileSync(path.join(output, verificationName)), verificationBytes);
+  for (const xml of ['sitemap.xml', 'feed.xml']) {
+    assert.ok(!readFileSync(path.join(output, xml), 'utf8').includes(verificationName), `${xml} must exclude verification document`);
+  }
+  assertAuditPasses(output);
+
+  const cases = [
+    ['missing verification file', (directory) => rmSync(path.join(directory, verificationName)),
+      /missing verification document in built output/],
+    ['same-length altered verification file', (directory) => {
+      const changed = Buffer.from(verificationBytes);
+      changed[0] ^= 1;
+      writeFileSync(path.join(directory, verificationName), changed);
+    }, /verification document must be a regular file with the exact owner-supplied bytes/],
+    ['non-file verification path', (directory) => {
+      rmSync(path.join(directory, verificationName));
+      mkdirSync(path.join(directory, verificationName));
+    }, /missing verification document in built output/],
+    ['unexpected verification document', (directory) => {
+      writeFileSync(path.join(directory, 'googleunexpected.html'), verificationBytes);
+    }, /googleunexpected\.html: missing /],
+    ['real page missing title', (directory) => {
+      const homepage = path.join(directory, 'index.html');
+      const original = readFileSync(homepage, 'utf8');
+      const broken = original.replace(/<title>[^<]+<\/title>/i, '');
+      assert.notEqual(broken, original, 'Title mutation must change the homepage');
+      writeFileSync(homepage, broken);
+    }, /index\.html: missing .*title/],
+  ];
+  const negative = mkdtempSync(path.join(tmpdir(), 'pages-verification-audit-'));
+  try {
+    for (const [name, mutate, expected] of cases) {
+      const broken = path.join(negative, 'dist');
+      cpSync(output, broken, { recursive: true });
+      mutate(broken);
+      const result = runFinalAudit(broken);
+      assert.equal(result.error, undefined, result.error?.message);
+      assert.equal(result.status, 1, `${name}: ${result.stdout}${result.stderr}`);
+      assert.match(result.stderr, expected, name);
+      rmSync(broken, { recursive: true, force: true });
+    }
+    assertAuditPasses(output);
+  } finally {
+    rmSync(negative, { recursive: true, force: true });
+  }
+});
