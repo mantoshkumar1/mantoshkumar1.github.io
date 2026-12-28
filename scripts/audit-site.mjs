@@ -282,6 +282,8 @@ for (const region of ["india", "germany", "canada"]) {
 const contactHtml = await readFile(join(root, "contact/index.html"), "utf8");
 if (/senior or staff engineering role/i.test(contactHtml) || !/Staff or Principal Engineer role/.test(contactHtml)) { console.error("contact: Staff/Principal positioning is stale"); failures += 1; }
 const resumeHtml = await readFile(join(root, "resume/index.html"), "utf8");
+// Exact approved public copy is a contract: update its literal when the generated wording changes.
+// Keep occurrence counts and rejection of additional geographic claims intact.
 const approvedPublicTargeting = {
   "index.html": [
     [
