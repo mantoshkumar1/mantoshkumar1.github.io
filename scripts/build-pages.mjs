@@ -33,4 +33,6 @@ await generateSeo(output, join(source, "seo.config.json"), { socialImages });
 await generateSocialCards(output, seoConfig);
 await writeFile(join(output, ".nojekyll"), "");
 await writeFile(join(output, "deployment.json"), `${JSON.stringify({ revision: process.env.GITHUB_SHA || process.env.DEPLOYMENT_REVISION || "local" }, null, 2)}\n`);
+// Publish the owner-supplied verification document after SEO generation.
+await cp(join(source, "scripts/verification/google10e2869e3c05c107.html.txt"), join(output, "google10e2869e3c05c107.html"));
 console.log("Built static GitHub Pages artifact in dist/.");
