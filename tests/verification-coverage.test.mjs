@@ -96,6 +96,9 @@ function parseWorkflowJob(workflow, jobName, options = {}) {
   const block = lines.slice(start, end);
   const stepsOffset = block.findIndex((line) => /^    steps:\s*$/.test(line));
   if (stepsOffset < 0) throw new Error(jobName + " job has no steps list");
+  if (block.slice(1, stepsOffset).some((line) => /^    continue-on-error\s*:/i.test(line))) {
+    throw new Error(jobName + " job can continue after a failed step");
+  }
   if (block.slice(1, stepsOffset).some((line) => /^    if\s*:/.test(line))) {
     throw new Error(jobName + " job is conditional");
   }
@@ -244,6 +247,18 @@ function validateCoverage(input) {
         !auditSet.has("root::playwright test")) {
       throw new Error("verify:browser coverage is incomplete or its local-only diff check changed");
     }
+    // Browser verification also keeps the intentional local diff check,
+    // while Pages build and the protected floor map to their dedicated CI tests/jobs.
+    const browserLocalOnly = new Set([
+      "root::git diff --check",
+      "root::node scripts/build-pages.mjs",
+      "root::node scripts/audit-test-floor.mjs"
+    ]);
+    for (const command of verifyBrowser) {
+      if (!browserLocalOnly.has(command) && !auditSet.has(command)) {
+        throw new Error("verify:browser command is not covered by the active audit job: " + command);
+      }
+    }
     return [];
   } catch (error) {
     return [error.message];
@@ -289,6 +304,27 @@ test("coverage guard rejects new local verification commands without active CI m
   const issues = validateCoverage({ ...original, package: mutated });
   assert.ok(issues.some((message) => message.includes("not covered by the active audit job")),
     issues.join("\n"));
+});
+
+test("coverage guard rejects new browser verification commands without active CI mapping", () => {
+  const original = readInputs();
+  const mutated = structuredClone(original.package);
+  mutated.scripts["verify:browser"] += " && node scripts/unmapped-browser-verification.mjs";
+  const issues = validateCoverage({ ...original, package: mutated });
+  assert.ok(issues.some((message) => message.includes("verify:browser command is not covered by the active audit job")),
+    issues.join("\n"));
+});
+
+test("coverage guard rejects audit job-level continue-on-error", () => {
+  const original = readInputs();
+  const mutated = original.technicalWorkflow.replace("  audit:\n", "  audit:\n    continue-on-error: true\n");
+  assert.notDeepEqual(validateCoverage({ ...original, technicalWorkflow: mutated }), []);
+});
+
+test("coverage guard rejects floor job-level continue-on-error", () => {
+  const original = readInputs();
+  const mutated = original.protectedWorkflow.replace("  floor:\n", "  floor:\n    continue-on-error: true\n");
+  assert.notDeepEqual(validateCoverage({ ...original, protectedWorkflow: mutated }), []);
 });
 
 test("coverage guard rejects audit commands that can be skipped or fail open", () => {
