@@ -285,7 +285,7 @@ const resumeHtml = await readFile(join(root, "resume/index.html"), "utf8");
 const approvedPublicTargeting = {
   "index.html": [
     [
-      "Staff Software Engineer Mantosh Kumar builds platforms, automation, backend systems, and operational intelligence. Actively targeting Staff/Principal roles in Dubai/Abu Dhabi, available to relocate to the UAE.",
+      "Mantosh Kumar, Staff Software Engineer in AI infrastructure, platform, backend and automation. Seeking Staff/Principal roles in Dubai/Abu Dhabi. Can relocate.",
       4
     ],
     [
