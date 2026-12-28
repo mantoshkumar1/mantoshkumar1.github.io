@@ -65,6 +65,39 @@ jobs:
       - name: Verify shared browser setup with installed engines
         run: bash scripts/setup-browser-env.sh --check
       - run: npm run test:browser
+      - name: Record diagnostic Python HTTP server implementation
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
+        run: |
+          python3 --version
+          python3 -c 'import inspect, http.server, sys; server = inspect.signature(http.server.test).parameters["ServerClass"].default; print("executable=" + sys.executable); print("http.server=" + http.server.__file__); print("python3 -m http.server server class=" + server.__module__ + "." + server.__qualname__); print(inspect.getsource(http.server.test))'
+      - name: WebKit actionability observation (workers=2)
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
+        env:
+          WEBKIT_DIAGNOSTIC_MODE: workers-2
+          WEBKIT_DIAGNOSTIC_OUTPUT_DIR: diagnostics/results/workers-2
+        run: npx playwright test --config=diagnostics/playwright.config.mjs --workers=2
+      - name: Upload two-worker WebKit observations
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-actionability-${{ github.run_id }}-workers-2
+          path: diagnostics/results/workers-2
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: WebKit actionability control (workers=1)
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
+        env:
+          WEBKIT_DIAGNOSTIC_MODE: workers-1
+          WEBKIT_DIAGNOSTIC_OUTPUT_DIR: diagnostics/results/workers-1
+        run: npx playwright test --config=diagnostics/playwright.config.mjs --workers=1
+      - name: Upload one-worker WebKit observations
+        if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'diag/webkit-actionability-r929' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-actionability-${{ github.run_id }}-workers-1
+          path: diagnostics/results/workers-1
+          if-no-files-found: ignore
+          retention-days: 14
       - run: npm run audit:performance-budget
       - uses: actions/upload-artifact@v4
         if: always()
