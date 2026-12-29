@@ -52,6 +52,8 @@ jobs:
         run: npm run test:pages-output
       - run: npm run test:social-cards
       - run: node scripts/generate-seo.mjs
+      # Run the full site audit after generation; per-page SEO checks do not cover this copy contract.
+      - run: node scripts/audit-site.mjs
       - run: node scripts/audit-homepage-insights.mjs
       - run: node scripts/audit-homepage-projects.mjs
       - run: node scripts/seo-audit.mjs
