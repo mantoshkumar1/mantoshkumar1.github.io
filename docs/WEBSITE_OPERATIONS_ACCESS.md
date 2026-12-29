@@ -28,7 +28,7 @@ Executable code and committed configuration define behavior. A source declaratio
 
 ## Finding access and recovery information
 
-For private account access or recovery, obtain the approved route and the correct 1Password item from the owner through the established private process. Do not guess an account, item name, credential location, or recovery method from a repository name or configuration. Do not copy private details into this guide, issues, source history, reports, CI logs, or artifacts.
+Ask the owner through the established private process which approved access or recovery route applies and whether an appropriate 1Password item has been provisioned. Do not guess an account, item name, credential location, or recovery method from a repository name or configuration. Do not copy private details into this guide, issues, source history, reports, CI logs, or artifacts.
 
 The public repository sources above document service roles and mechanisms only. They do not establish effective permissions, current provider state, active or obsolete credential status, successful recovery, actual 1Password contents, or whether every required item is stored. Those account- and vault-dependent parts of issue #40 remain for an authorized owner to verify.
 
