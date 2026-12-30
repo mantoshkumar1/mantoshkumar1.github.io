@@ -74,6 +74,7 @@ Or run each step individually:
 ```bash
 npm run test:protected-paths
 npm run test:ai-referral
+npm run test:google-search-performance
 node scripts/generate-seo.mjs
 node scripts/build-pages.mjs
 npm run test:pages-output
