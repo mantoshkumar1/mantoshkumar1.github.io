@@ -53,13 +53,15 @@ The separate [privacy data-flow audit draft](https://github.com/mantoshkumar1/ma
 | Proposed event | Trigger | Allowlisted properties |
 | --- | --- | --- |
 | `resume_action` | Visitor opens or downloads the résumé PDF | `action=view|download`; `format=pdf`; `page_group=resume` |
-| `contact_action` | Visitor opens the email link or uses copy-email | `action=email_open|copy_email`; `page_group=contact` |
+| `contact_action` | Visitor activates the email link or settles a copy-email clipboard attempt | `action=email_open|copy_email`; `page_group=contact`; `result=success|failed` for `copy_email` only |
 | `content_engaged` | Visitor reaches a predeclared read-through threshold on a project or insight | `content_type=project|insight`; `content_id=<approved public slug>`; `depth=50|90`; `page_group=project|insight` |
 | `outbound_action` | Visitor opens an approved external project, source, or profile destination | `destination_type=project_demo|evidence|linkedin|github`; `source_page_group=<allowlisted page group>` |
 | `newsletter_action` | Visitor submits the newsletter form | `action=submit_attempt`; `page_group=newsletter` |
 | `ask_action` | Visitor opens Ask Mantosh, sees a completed non-error answer, or opens a cited source | `action=open|answer_complete|source_click`; `source_type=project|insight|experience|other` where applicable; `page_group=<allowlisted page group>` |
 
 The event registry should use finite values only. If a future version adds `referrer_group`, it should contain only an approved category such as `direct`, `search`, one of the five current AI labels, or `other`; it must never contain the full referrer URL. A same-page category would not by itself attribute later actions to the same visitor.
+
+For this first implemented slice, `resume_action` means a click on the existing PDF view or download link; it does not establish that a PDF opened, was read, or was saved. `contact_action` with `email_open` means only a `mailto:` link activation, not an email sent or received. `copy_email` is reported after each clipboard API promise settles, before the existing latest-attempt UI guard; `result` reports only promise resolution or rejection, not what the user ultimately copied. Repeated attempts remain separate counts, including an older attempt that settles after a newer one. A missing callback can retain at most four in-memory records, each for at most two seconds; later records are dropped while full, expired records are removed, and a readiness signal drains the current queue once. There is no persistence, retry, receipt, or delivery guarantee. No baseline is measured.
 
 Do not send or store question/answer text, email addresses, clipboard contents, raw URLs/referrers, IP or user-agent values, conversation IDs, arbitrary recommendation IDs, or per-visitor identifiers as properties. Do not add a `newsletter_subscribed` event without a separately verified confirmation signal and authority. `answer_complete` would mean only that non-error answer text finished rendering; it would not assert grounding, correctness, satisfaction, or conversion.
 

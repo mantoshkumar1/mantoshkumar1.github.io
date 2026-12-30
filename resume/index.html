@@ -47,6 +47,7 @@
     </script>
     <script defer src="/assets/js/ai-referral-analytics.js"></script>
     <!-- seo:generated:end -->
+    <script defer src="/assets/js/site-conversion-analytics.js"></script>
 
 <title>Staff &amp; Principal Engineer Resume | Mantosh Kumar</title>
 
@@ -129,6 +130,14 @@
         </section>
       </section>
     </main>
+    <script>
+      document.querySelectorAll('a[href="Resume-MantoshKumar-MSc-CS.pdf"]').forEach((link) => {
+        link.addEventListener("click", () => {
+          const action = link.hasAttribute("download") ? "download" : "view";
+          window.SiteConversionAnalytics?.resumeAction(action);
+        });
+      });
+    </script>
     <script src="/assets/js/ask-mantosh-widget.js?v=20260716-17"></script>
   </body>
 </html>

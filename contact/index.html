@@ -47,6 +47,7 @@
     </script>
     <script defer src="/assets/js/ai-referral-analytics.js"></script>
     <!-- seo:generated:end -->
+    <script defer src="/assets/js/site-conversion-analytics.js"></script>
 
 <title>Contact Mantosh Kumar | Staff &amp; Principal Engineer Roles</title>
 
@@ -95,6 +96,11 @@
       </div>
     </main>
     <script>
+      const emailLink = document.querySelector('a[href^="mailto:"]');
+      emailLink.addEventListener("click", () => {
+        window.SiteConversionAnalytics?.contactAction("email_open");
+      });
+
       const copyEmailButton = document.querySelector("#copy-email");
       const copyEmailStatus = document.querySelector("#copy-email-status");
       const emailAddress = "mantoshk234@gmail.com";
@@ -111,6 +117,7 @@
         copyEmailStatus.textContent = "";
         try {
           await navigator.clipboard.writeText(emailAddress);
+          window.SiteConversionAnalytics?.contactAction("copy_email", "success");
           if (attempt !== copyEmailAttempt) return;
           copyEmailButton.textContent = "Copied";
           copyEmailStatus.textContent = `Copied: ${emailAddress}`;
@@ -120,6 +127,7 @@
             copyEmailResetTimer = null;
           }, 1800);
         } catch {
+          window.SiteConversionAnalytics?.contactAction("copy_email", "failed");
           if (attempt !== copyEmailAttempt) return;
           copyEmailButton.textContent = "Copy email";
           copyEmailStatus.textContent = `Could not copy. Email ${emailAddress} directly.`;

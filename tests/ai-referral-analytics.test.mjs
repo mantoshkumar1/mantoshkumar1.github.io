@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, cp, readFile, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -127,6 +128,287 @@ test("actual generated loader preserves AI-referral payload and forwards once ac
     check("https://chatgpt.com/", "chatgpt", "late", true, "error");
     check("https://chatgpt.com/", "chatgpt", "throws");
     check("https://chatgpt.com/", "chatgpt", "immediate", false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+function eventTarget() {
+  const listeners = new Map();
+  return {
+    addEventListener(type, fn) {
+      listeners.set(type, [...(listeners.get(type) || []), fn]);
+    },
+    dispatchEvent(event) {
+      for (const fn of listeners.get(event.type) || []) fn(event);
+      return true;
+    }
+  };
+}
+
+function inlineScript(html, needle) {
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const match = scripts.find(([, attrs, code]) => !/\bsrc\s*=/.test(attrs) && code.includes(needle));
+  assert.ok(match, "expected actual inline page wiring");
+  return match[2];
+}
+
+test("conversion helper allowlists properties and drains at most four pending records once", async () => {
+  const helper = await readFile(join(repo, "assets/js/site-conversion-analytics.js"), "utf8");
+  const listeners = eventTarget();
+  const timers = new Map();
+  let nextTimer = 0;
+  const window = Object.assign(listeners, {
+    setTimeout(fn, delay) {
+      const id = ++nextTimer;
+      timers.set(id, { fn, delay });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); }
+  });
+  const context = vm.createContext({ window });
+  vm.runInContext(helper, context);
+  const api = window.SiteConversionAnalytics;
+  const calls = [];
+
+  api.resumeAction("view");
+  api.contactAction("email_open");
+  api.contactAction("copy_email", "success");
+  api.contactAction("copy_email", "failed");
+  api.resumeAction("download");
+  assert.equal(timers.size, 4);
+
+  window.plausible = (...args) => calls.push(JSON.parse(JSON.stringify(args)));
+  window.dispatchEvent({ type: "plausible-ready" });
+  window.dispatchEvent({ type: "plausible-ready" });
+  assert.deepEqual(calls, [
+    ["resume_action", { props: { action: "view", format: "pdf", page_group: "resume" } }],
+    ["contact_action", { props: { action: "email_open", page_group: "contact" } }],
+    ["contact_action", { props: { action: "copy_email", page_group: "contact", result: "success" } }],
+    ["contact_action", { props: { action: "copy_email", page_group: "contact", result: "failed" } }]
+  ]);
+  assert.equal(timers.size, 0);
+
+  const expiredListeners = eventTarget();
+  const expiredTimers = new Map();
+  let expiredId = 0;
+  const expiredWindow = Object.assign(expiredListeners, {
+    setTimeout(fn, delay) {
+      const id = ++expiredId;
+      expiredTimers.set(id, { fn, delay });
+      return id;
+    },
+    clearTimeout(id) { expiredTimers.delete(id); }
+  });
+  vm.runInContext(helper, vm.createContext({ window: expiredWindow }));
+  expiredWindow.SiteConversionAnalytics.resumeAction("view");
+  const [timer] = expiredTimers.values();
+  assert.equal(timer.delay, 2000);
+  timer.fn();
+  const expiredCalls = [];
+  expiredWindow.plausible = (...args) => expiredCalls.push(args);
+  expiredWindow.dispatchEvent({ type: "plausible-ready" });
+  assert.deepEqual(expiredCalls, []);
+});
+
+test("conversion helper immediately forwards valid actions and rejects invalid inputs with an available callback", async () => {
+  const helper = await readFile(join(repo, "assets/js/site-conversion-analytics.js"), "utf8");
+  const calls = [];
+  const window = Object.assign(eventTarget(), {
+    plausible: (...args) => calls.push(JSON.parse(JSON.stringify(args))),
+    setTimeout() { throw new Error("callback is available; no timer is expected"); },
+    clearTimeout() { throw new Error("callback is available; no timer is expected"); }
+  });
+  vm.runInContext(helper, vm.createContext({ window }));
+  const api = window.SiteConversionAnalytics;
+
+  api.resumeAction("view");
+  assert.deepEqual(calls, [
+    ["resume_action", { props: { action: "view", format: "pdf", page_group: "resume" } }]
+  ]);
+  api.resumeAction("download");
+  assert.deepEqual(calls[1], [
+    "resume_action", { props: { action: "download", format: "pdf", page_group: "resume" } }
+  ]);
+
+  const countBeforeInvalid = calls.length;
+  api.resumeAction("other");
+  api.resumeAction("view", "extra");
+  api.contactAction("email_open", "extra");
+  api.contactAction("copy_email", "unknown");
+  api.contactAction("copy_email", "success", "extra");
+  assert.equal(calls.length, countBeforeInvalid);
+});
+
+test("resume page wiring forwards view and download through the actual helper without preventing defaults", async () => {
+  const html = await readFile(join(repo, "resume/index.html"), "utf8");
+  const helper = await readFile(join(repo, "assets/js/site-conversion-analytics.js"), "utf8");
+  assert.match(html, /<script defer src="\/assets\/js\/site-conversion-analytics\.js"><\/script>/);
+  assert.match(html, /href="Resume-MantoshKumar-MSc-CS\.pdf" target="_blank" rel="noreferrer">View résumé PDF/);
+  assert.match(html, /href="Resume-MantoshKumar-MSc-CS\.pdf" download>/);
+  const calls = [];
+  const window = Object.assign(eventTarget(), {
+    plausible: (...args) => calls.push(JSON.parse(JSON.stringify(args))),
+    setTimeout() { throw new Error("callback is available; no timer is expected"); },
+    clearTimeout() { throw new Error("callback is available; no timer is expected"); }
+  });
+  const links = [false, true].map(download => ({
+    download,
+    addEventListener(type, handler) { assert.equal(type, "click"); this.handler = handler; },
+    hasAttribute(name) { return name === "download" && download; }
+  }));
+  const document = {
+    querySelectorAll(selector) {
+      assert.equal(selector, 'a[href="Resume-MantoshKumar-MSc-CS.pdf"]');
+      return links;
+    }
+  };
+  const context = vm.createContext({ window, document });
+  vm.runInContext(helper, context);
+  vm.runInContext(inlineScript(html, "SiteConversionAnalytics?.resumeAction"), context);
+
+  let prevented = false;
+  links[0].handler({ preventDefault() { prevented = true; } });
+  links[1].handler({ preventDefault() { prevented = true; } });
+  assert.deepEqual(calls, [
+    ["resume_action", { props: { action: "view", format: "pdf", page_group: "resume" } }],
+    ["resume_action", { props: { action: "download", format: "pdf", page_group: "resume" } }]
+  ]);
+  assert.equal(prevented, false);
+});
+
+test("a throwing analytics callback does not interfere with a résumé click", async () => {
+  const html = await readFile(join(repo, "resume/index.html"), "utf8");
+  const helper = await readFile(join(repo, "assets/js/site-conversion-analytics.js"), "utf8");
+  const window = Object.assign(eventTarget(), {
+    plausible() { throw new Error("synthetic callback failure"); },
+    setTimeout() { throw new Error("callback exists"); },
+    clearTimeout() { throw new Error("callback exists"); }
+  });
+  const link = {
+    addEventListener(_type, handler) { this.handler = handler; },
+    hasAttribute() { return false; }
+  };
+  const document = { querySelectorAll: () => [link] };
+  const context = vm.createContext({ window, document });
+  vm.runInContext(helper, context);
+  vm.runInContext(inlineScript(html, "SiteConversionAnalytics?.resumeAction"), context);
+  let prevented = false;
+  assert.doesNotThrow(() => link.handler({ preventDefault() { prevented = true; } }));
+  assert.equal(prevented, false);
+});
+
+test("contact wiring reports each settled clipboard result while only the latest attempt changes status", async () => {
+  const html = await readFile(join(repo, "contact/index.html"), "utf8");
+  assert.match(html, /<script defer src="\/assets\/js\/site-conversion-analytics\.js"><\/script>/);
+  const telemetry = [];
+  const pending = [];
+  const listeners = eventTarget();
+  const window = Object.assign(listeners, {
+    SiteConversionAnalytics: { contactAction: (...args) => telemetry.push(args) },
+    setTimeout() { return 1; },
+    clearTimeout() {}
+  });
+  const emailLink = { addEventListener(type, handler) { assert.equal(type, "click"); this.handler = handler; } };
+  const button = {
+    textContent: "Copy email",
+    addEventListener(type, handler) { assert.equal(type, "click"); this.handler = handler; }
+  };
+  const status = { textContent: "" };
+  const document = {
+    querySelector(selector) {
+      if (selector === 'a[href^="mailto:"]') return emailLink;
+      if (selector === "#copy-email") return button;
+      if (selector === "#copy-email-status") return status;
+      throw new Error("unexpected selector");
+    }
+  };
+  const navigator = {
+    clipboard: {
+      writeText() {
+        return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+      }
+    }
+  };
+  vm.runInContext(inlineScript(html, 'contactAction("email_open")'), vm.createContext({ window, document, navigator }));
+
+  emailLink.handler({ preventDefault() { throw new Error("default navigation was blocked"); } });
+  const older = button.handler();
+  const latest = button.handler();
+  pending[1].reject(new Error("synthetic clipboard rejection"));
+  await latest;
+  pending[0].resolve();
+  await older;
+  assert.deepEqual(telemetry, [["email_open"], ["copy_email", "failed"], ["copy_email", "success"]]);
+  assert.equal(button.textContent, "Copy email");
+  assert.match(status.textContent, /^Could not copy\. Email /);
+
+  const unavailableTelemetry = [];
+  const unavailableButton = { textContent: "Copy email", addEventListener(_type, handler) { this.handler = handler; } };
+  const unavailableStatus = { textContent: "" };
+  const unavailableWindow = {
+    SiteConversionAnalytics: { contactAction: (...args) => unavailableTelemetry.push(args) },
+    setTimeout() { return 1; },
+    clearTimeout() {}
+  };
+  const unavailableDocument = {
+    querySelector(selector) {
+      if (selector === 'a[href^="mailto:"]') return { addEventListener() {} };
+      if (selector === "#copy-email") return unavailableButton;
+      if (selector === "#copy-email-status") return unavailableStatus;
+      throw new Error("unexpected selector");
+    }
+  };
+  vm.runInContext(inlineScript(html, 'contactAction("email_open")'), vm.createContext({
+    window: unavailableWindow,
+    document: unavailableDocument,
+    navigator: {}
+  }));
+  await unavailableButton.handler();
+  assert.deepEqual(unavailableTelemetry, [["copy_email", "failed"]]);
+  assert.match(unavailableStatus.textContent, /^Could not copy\. Email /);
+});
+
+test("generated pages retain conversion loader references and the real builder copies the helper bytes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "conversion-pages-"));
+  try {
+    const buildSource = await readFile(join(repo, "scripts/build-pages.mjs"), "utf8");
+    const entriesMatch = buildSource.match(/const publicEntries = (\[[\s\S]*?\]);/);
+    assert.ok(entriesMatch, "expected the actual builder publicEntries array");
+    const publicEntries = JSON.parse(entriesMatch[1]);
+
+    for (const entry of publicEntries) {
+      await mkdir(dirname(join(root, entry)), { recursive: true });
+      await cp(join(repo, entry), join(root, entry), { recursive: true });
+    }
+    await cp(join(repo, "seo.config.json"), join(root, "seo.config.json"));
+    await mkdir(join(root, "scripts/verification"), { recursive: true });
+    for (const path of ["scripts/build-pages.mjs", "scripts/generate-seo.mjs",
+      "scripts/verification/google10e2869e3c05c107.html.txt"]) {
+      await cp(join(repo, path), join(root, path));
+    }
+
+    const helperBytes = await readFile(join(repo, "assets/js/site-conversion-analytics.js"));
+    const result = spawnSync(process.execPath, ["scripts/build-pages.mjs"], {
+      cwd: root, encoding: "utf8"
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.equal(result.error, undefined);
+    assert.deepEqual(
+      await readFile(join(root, "dist/assets/js/site-conversion-analytics.js")),
+      helperBytes
+    );
+    for (const path of ["resume/index.html", "contact/index.html"]) {
+      const html = await readFile(join(root, "dist", path), "utf8");
+      assert.equal(
+        (html.match(/src="\/assets\/js\/site-conversion-analytics\.js"/g) || []).length,
+        1
+      );
+    }
+    assert.deepEqual(
+      await readFile(join(root, "dist/google10e2869e3c05c107.html")),
+      await readFile(join(repo, "scripts/verification/google10e2869e3c05c107.html.txt"))
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }
