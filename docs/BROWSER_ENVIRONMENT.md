@@ -1,5 +1,7 @@
 # Shared browser environment
 
+GitHub Actions runs the required end-to-end tests. Use this local setup only to investigate a specific problem. Missing local browsers do not block a draft or require a second run after CI passes.
+
 Use the same repository setup for Codex, Claude, and local development. Run these commands in an isolated checkout of the exact branch being tested, using the repository lockfile and a compatible Node.js/npm toolchain (Node 22 is the CI baseline).
 
 ```bash

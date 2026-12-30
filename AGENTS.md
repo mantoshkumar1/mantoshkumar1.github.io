@@ -139,3 +139,8 @@ When the user says **push**, treat that instruction as explicit authorization to
 push the current committed branch to its configured remote immediately. Do not
 ask for a separate confirmation unless a system-enforced security policy blocks
 the command and explicitly requires one.
+
+
+## End-to-end testing
+
+Use GitHub Actions for required browser verification. After focused tests, non-browser verification and diff checks pass, an authorized draft can open without local browsers. Follow [release confidence](docs/RELEASE_CONFIDENCE.md) for merge evidence and diagnostics.
