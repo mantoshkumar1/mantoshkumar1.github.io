@@ -1,6 +1,6 @@
 # Professional conversion measurement model
 
-**Status:** Proposal only. This document neither adopts an event contract nor authorizes instrumentation, event sends, provider access, visitor-data reads, or a release gate. No baseline or conversion result has been measured.
+**Status** — The founder approved the résumé and contact event contracts. This unmerged draft implements both. Deployment, provider receipt and a conversion baseline remain unverified.
 
 **Source snapshot:** `d8cdb221e47cea9d64eec146ad40a2fbd021c3e1`.
 
@@ -46,13 +46,13 @@ These code paths show what can be recorded, not whether a deployed D1 binding is
 
 The separate [privacy data-flow audit draft](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/7c5f431b66c155ea3bf87d4a0a233e386e2ec2e1/docs/PRIVACY_DATA_FLOW_AUDIT.md) and [latency/recovery protocol draft](https://github.com/mantoshkumar1/mantoshkumar1.github.io/blob/5e6df0fb0ec6bff81591179cf05e8a8de8583557/docs/ASK_MANTOSH_LATENCY_PROTOCOL.md) cover adjacent data-flow and response-timing questions. They do not establish hosted analytics configuration, visitor conversion, or an adopted measurement policy.
 
-## Proposed bounded event registry
+## Bounded event registry
 
-**All names and properties in this section are proposed, not emitted or adopted.** A future implementation should define them in one central registry and use the same spelling and value allowlists at each call site. Do not scatter ad hoc event strings across pages.
+The [conversion helper](../assets/js/site-conversion-analytics.js) implements only `resume_action` and `contact_action`. The other four events remain proposals.
 
-| Proposed event | Trigger | Allowlisted properties |
+| Event | Trigger | Allowlisted properties |
 | --- | --- | --- |
-| `resume_action` | Visitor opens or downloads the résumé PDF | `action=view|download`; `format=pdf`; `page_group=resume` |
+| `resume_action` | Visitor activates the résumé PDF view or download link | `action=view|download`; `format=pdf`; `page_group=resume` |
 | `contact_action` | Visitor activates the email link or settles a copy-email clipboard attempt | `action=email_open|copy_email`; `page_group=contact`; `result=success|failed` for `copy_email` only |
 | `content_engaged` | Visitor reaches a predeclared read-through threshold on a project or insight | `content_type=project|insight`; `content_id=<approved public slug>`; `depth=50|90`; `page_group=project|insight` |
 | `outbound_action` | Visitor opens an approved external project, source, or profile destination | `destination_type=project_demo|evidence|linkedin|github`; `source_page_group=<allowlisted page group>` |
@@ -86,6 +86,6 @@ Where numerator and denominator are compatible, calculate `100 × event count ÷
 
 ## Limits and separate decisions
 
-This proposal does not verify live Plausible, Buttondown, or Cloudflare settings; query provider data; read visitor data; define retention; or claim that existing source events were received. The canonical source does not provide a measured professional-conversion baseline. Instrumentation, any data-retention/access policy, public privacy wording, and production verification require their own evidence and authorization. No event contract, threshold, budget, or public behavior is adopted by this document.
+The two approved events cover source instrumentation and the accompanying privacy disclosure. This work did not inspect live Plausible, Buttondown or Cloudflare settings, query visitor data or verify delivery. Provider access, retention policy, additional events, production verification and release thresholds require separate decisions.
 
 Pinned implementation references: [analytics config](../seo.config.json), [SEO page generator](../scripts/generate-seo.mjs), [AI-referral code](../assets/js/ai-referral-analytics.js), [Worker analytics service](../chat-worker/src/intelligence/analytics-service.js), [Worker route call sites](../chat-worker/src/index.js), [site vision](../VISION.md), [privacy audit draft](https://github.com/mantoshkumar1/mantoshkumar1.github.io/pull/116), and [latency protocol draft](https://github.com/mantoshkumar1/mantoshkumar1.github.io/pull/124).
