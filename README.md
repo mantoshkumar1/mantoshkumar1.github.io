@@ -76,6 +76,7 @@ npm run test:protected-paths
 npm run test:ai-referral
 node scripts/generate-seo.mjs
 node scripts/build-pages.mjs
+npm run test:pages-output
 node scripts/audit-site.mjs
 node scripts/audit-homepage-insights.mjs
 node scripts/audit-homepage-projects.mjs
