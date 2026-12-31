@@ -314,6 +314,10 @@
       "kind": "page",
       "schemaType": "WebPage"
     },
+    "/privacy/": {
+      "title": "Privacy and Data Use | Mantosh Kumar",
+      "description": "How this website handles page analytics, newsletter subscriptions, Ask Mantosh questions, and browser storage, with clear limits on retention claims."
+    },
     "/projects/engineering-knowledge-system.html": {
       "title": "Evidence-First Engineering Knowledge System | Mantosh Kumar",
       "description": "Architecture case study for a production engineering publication with grounded AI retrieval, Cloudflare Workers, D1, Vectorize, and automated release gates.",
