@@ -47,6 +47,7 @@ jobs:
       - run: npm ci
       - run: npm run test:protected-paths
       - run: npm run test:ai-referral
+      - run: npm run test:google-search-performance
       - name: Verify linked public Pages output
         run: npm run test:pages-output
       - run: npx playwright install --with-deps chromium firefox webkit

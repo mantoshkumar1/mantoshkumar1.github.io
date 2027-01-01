@@ -64,3 +64,55 @@ In the output, Google's `0` clicks remains a measured zero. Bing impressions are
 ## Private data boundary
 
 This repository documentation contains only fictional synthetic values. Any future real input and output must remain private, outside this repository, source history, build output, CI logs, and uploaded artifacts. Do not put credentials, recipient/sender addresses, raw provider responses, query/page rows, raw API errors, visitor data, or arbitrary text in this schema. Future collection, consent, credential storage, host, scheduling, retention, and delivery each require separate authorization and are outside this module.
+
+## Google Search performance adapter
+
+Import `normalizeGoogleSearchPerformance` from
+[`scripts/normalize-google-search-performance.mjs`](../scripts/normalize-google-search-performance.mjs).
+Pass the returned object as `providers.google` in the version 1 report.
+This synthetic input describes one property-wide Search Analytics result.
+
+```json
+{
+  "schemaVersion": 1,
+  "asOf": "2026-03-09T07:00:00Z",
+  "outcome": "response",
+  "request": {
+    "startDate": "2026-03-08",
+    "endDate": "2026-03-08",
+    "dimensions": [],
+    "dimensionFilterGroups": [],
+    "type": "web",
+    "scope": "overall",
+    "aggregationType": "byProperty",
+    "dataState": "final",
+    "startRow": 0
+  },
+  "response": {
+    "responseAggregationType": "byProperty",
+    "rows": [{ "clicks": 0, "impressions": 17 }]
+  }
+}
+```
+
+Both request dates are inclusive Pacific calendar dates. The window starts at
+midnight in `America/Los_Angeles` on the first day and excludes midnight
+immediately after the last included date and all later times. In this example the window runs from `2026-03-08T08:00:00Z` to
+`2026-03-09T07:00:00Z` (23 hours). The autumn transition can produce a 25-hour
+day. The exclusive end must be at or before the supplied UTC `asOf`.
+
+Keep all request settings as shown except the dates. The adapter rejects
+filters, dimensions, pagination, unexpected fields, other aggregation types
+and multiple rows. It never sums top rows. A single row needs at least one
+count. Explicit zero survives and omitted counts stay unavailable. Optional
+`keys` must be empty. Optional `ctr` (0 through 1) and `position` (nonnegative)
+must be finite and are discarded. Absent or empty `rows` yields
+`insufficient-data`.
+
+For `unavailable`, `expired-access` or `fetch-failure`, omit `response` entirely.
+The first maps to `insufficient-data` and the other two preserve their state.
+None carries measurements. Never pass raw errors, URLs, queries or credentials.
+
+The caller declares `dataState: "final"`. The response cannot establish which
+request produced it. This offline transformation supplies no verified baseline,
+account checks, data collection, storage, scheduling or delivery.
