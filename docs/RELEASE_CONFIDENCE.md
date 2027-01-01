@@ -8,7 +8,15 @@ GitHub Actions is the authority for end-to-end verification. Before opening an a
 
 Before merging, confirm all mandatory checks pass for the current change against its base. Link the Technical SEO run and check the browser results. A missing, skipped or failed required check blocks merge. Investigate failures without weakening tests or thresholds. Use [local browser diagnostics](BROWSER_ENVIRONMENT.md) only for a specific investigation. Record any failures and investigate reproducible defects. Local results cannot replace CI.
 
-Require independent non-author review. Protected-path authorization, marking ready and merging remain human decisions.
+## Merge evidence
+
+Missing historical agent logs or handoff notes do not block a merge when all three conditions hold.
+
+- GitHub Actions passed every required check for the current change against its base.
+- An independent non-author reviewed the complete change, including how it integrates with the base.
+- No technical finding remains unresolved.
+
+Record the reviewed commit, base, check links and review outcome. Disclose any missing history without trying to reconstruct it. A missing review still needs a reviewer. This rule does not waive required security, release or production evidence. Protected-path authorization, marking ready and merging remain human decisions.
 
 ## Before deployment
 

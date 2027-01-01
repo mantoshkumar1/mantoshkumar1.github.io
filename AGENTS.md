@@ -144,3 +144,5 @@ the command and explicitly requires one.
 ## End-to-end testing
 
 Use GitHub Actions for required browser verification. After focused tests, non-browser verification and diff checks pass, an authorized draft can open without local browsers. Follow [release confidence](docs/RELEASE_CONFIDENCE.md) for merge evidence and diagnostics.
+
+Missing historical agent logs alone do not block a merge once all required current checks pass, an independent non-author has reviewed the complete change and all technical findings are resolved. Follow the [merge evidence policy](docs/RELEASE_CONFIDENCE.md#merge-evidence).
