@@ -61,11 +61,11 @@ Open `http://127.0.0.1:8000/`. Ask Mantosh accepts the production GitHub Pages o
 
 ## Release verification
 
-Run the same deterministic gates used by CI:
+GitHub Actions runs the required end-to-end suite on pull requests. Local browser runs are optional for investigating a specific problem. See [release confidence](docs/RELEASE_CONFIDENCE.md).
 
 ```bash
 npm run verify
-npm run test:browser
+npm run test:browser  # Optional local diagnostics only
 git diff --check
 ```
 
@@ -76,6 +76,7 @@ npm run test:protected-paths
 npm run test:ai-referral
 node scripts/generate-seo.mjs
 node scripts/build-pages.mjs
+npm run test:pages-output
 node scripts/audit-site.mjs
 node scripts/audit-homepage-insights.mjs
 node scripts/audit-homepage-projects.mjs
@@ -90,7 +91,7 @@ node scripts/audit-ask-mantosh-coverage.mjs
 npm run audit:performance-budget
 node scripts/audit-test-floor.mjs
 npm test --prefix chat-worker
-npm run test:browser
+npm run test:browser  # Optional local diagnostics only
 git diff --check
 ```
 
