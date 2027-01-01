@@ -104,7 +104,7 @@ jobs:
         run: npm test --prefix chat-worker
       - name: Run browser tests
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
           npm run test:browser
       - name: Validate Worker bundle without deploying
         working-directory: chat-worker
