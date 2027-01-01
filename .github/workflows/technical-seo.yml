@@ -47,9 +47,10 @@ jobs:
       - run: npm ci
       - run: npm run test:protected-paths
       - run: npm run test:ai-referral
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Verify linked public Pages output
         run: npm run test:pages-output
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:social-cards
       - run: node scripts/generate-seo.mjs
       # Run the full site audit after generation; per-page SEO checks do not cover this copy contract.
       - run: node scripts/audit-site.mjs

@@ -27,6 +27,12 @@ Last verified Worker deployment: GitHub's latest recorded release as of 2026-12-
 - Single-destination Insight cards expose the whole card as one link, while project cards preserve separate case-study, product, and source destinations. Long-form Insight pages use a compact reading rhythm distinct from broader landing-page spacing.
 - Page density is intentional: homepage sections render at their real height without synthetic off-screen placeholders; landing, case-study, article, and mobile shells use separate compact spacing scales so the next useful decision arrives sooner without reducing touch-target size. Every project case study opens with the engineering question it answers, then separates the problem, challenge, personal contribution, decisions, before-and-after outcome, available evidence, transferable capabilities, and honest reflection. A four-link closing path connects a related project, Insight, engineering principle, and Ask Mantosh. Empty evidence placeholders are prohibited; confidential projects state their public evidence boundary instead of implying unpublished proof.
 
+## Proposed social preview implementation (draft branch only)
+
+The candidate branch `feat/49-social-preview-cards-r891`, integrated with main `15d727520ff8f31f8e034f72770eb61a9da1f41c`, adds deterministic 1200×630 cards generated from public project and Insight metadata. It requires the already installed Playwright Chromium browser, does not download browsers or fetch external resources, and leaves utility-page fallback metadata in place. Generated images are checked against the existing per-image and aggregate budgets; JPEG quality steps down deterministically only as needed to leave a 4 KiB safety margin under the whole-site budget.
+
+This is branch-scope documentation, not a production-state claim. It does not establish passing CI, the separate human protected-path review, a merge, or deployment.
+
 ## Visitor flows
 
 ```mermaid

@@ -47,6 +47,12 @@ New philosophy, notes, and articles follow [`docs/PUBLISHING_INSIGHTS.md`](docs/
 
 `dist/` is generated and intentionally not committed. `scripts/build-pages.mjs` copies only public assets into it and regenerates SEO metadata, the sitemap, and `feed.xml` there. The feed includes every dated `article` and `project` entry from `seo.config.json`; do not maintain it by hand.
 
+## Social preview card implementation (draft branch)
+
+The proposed `feat/49-social-preview-cards-r891` branch generates 1200×630 JPEG cards from the canonical SEO metadata for public project and Insight pages. Page metadata points to its generated card; utility pages retain the configured fallback. Build-time rendering requires the repository's installed Playwright Chromium and performs no browser download or network fetch. The branch includes an output audit, determinism and long-title checks, and the existing image and aggregate performance budgets.
+
+This describes a proposed branch implementation, not deployed production behavior. CI evidence, the protected-path human review, and a production deployment are separate gates.
+
 ## Run locally
 
 From the repository root:

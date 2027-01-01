@@ -135,8 +135,8 @@ function schemaFor({ site, page, url, route }) {
   return { "@context": "https://schema.org", "@graph": graph };
 }
 
-function generatedHead({ site, page, url, route, canonicalUrl = url }) {
-  const image = routeToUrl(site, page.image || site.socialImage);
+function generatedHead({ site, page, url, route, canonicalUrl = url, socialImages }) {
+  const image = routeToUrl(site, page.image || socialImages?.get(route) || site.socialImage);
   const schema = schemaFor({ site, page, url, route });
   const analytics = site.analytics?.provider === "plausible"
     ? `\n    <script>
@@ -520,7 +520,7 @@ export async function loadEntries(root = SOURCE_ROOT, configPath = CONFIG_PATH) 
 
 export { formatCardDate };
 
-export async function generateSeo(root = SOURCE_ROOT, configPath = CONFIG_PATH) {
+export async function generateSeo(root = SOURCE_ROOT, configPath = CONFIG_PATH, { socialImages = new Map() } = {}) {
   // Pass 1: read every file and compute its metadata first. The homepage
   // Insights teaser needs every insight article's page metadata (dates, card
   // text) before it can render, and directory traversal order does not
@@ -537,7 +537,7 @@ export async function generateSeo(root = SOURCE_ROOT, configPath = CONFIG_PATH) 
     html = removeOldSeo(html);
     html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) => `<html${attrs.replace(/\s+lang=["'][^"']*["']/i, "")} lang="${config.site.language}">`);
     html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(page.title)}</title>`);
-    const block = generatedHead({ site: config.site, page, url, route, canonicalUrl });
+    const block = generatedHead({ site: config.site, page, url, route, canonicalUrl, socialImages });
     const headerPreamble = /(<meta\s+charset=["'][^"']+["']\s*\/?>(?:\s|\n)*<meta\s+name=["']viewport["'][^>]*>)/i;
     html = headerPreamble.test(html)
       ? html.replace(headerPreamble, `$1\n    ${block}`)
